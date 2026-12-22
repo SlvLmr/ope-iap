@@ -3,7 +3,7 @@
    ============================================================ */
 const DEBUT = '2025-01-01'; // liste de travail à partir de cette date ; avant = historique consultable
 const $ = s => document.querySelector(s);
-const P = { moi: null, ch: [], soc: new Map(), msg: [], atc: [], attr: [], vue: '', filtre: 'neuf', q: '', fAtc: '', per: 'tout', pas: 's', max: 50, sel: new Set(), masques: new Set(), ouvert: null, histo: false };
+const P = { moi: null, ch: [], soc: new Map(), msg: [], atc: [], attr: [], vue: '', filtre: 'neuf', q: '', fAtc: '', per: 'tout', pas: 's', max: 50, sel: new Set(), masques: new Set(), ouvert: null, histo: false, hAn: '', hEtat: '' };
 const TYPES = [['appel', 'Appel', '📞'], ['mail', 'Mail', '✉️'], ['rencontre', 'Rencontre', '🤝'], ['presentation', 'Présent.', '📋'], ['devis', 'Devis', '🧾']];
 const NOM_TYPE = { appel: 'Appel', mail: 'Mail', rencontre: 'Rencontre', presentation: 'Présentation', devis: 'Devis' };
 const ETATS = { neuf: ['Pas encore contacté', '#e34948'], contact: ['Contacté', '#eda100'], rencontre: ['Rencontré / présenté', '#2a78d6'], devis: ['Devis en cours', '#4a3aa7'], gagne: ['Gagné', '#008300'], perdu: ['Perdu / sans suite', '#8a90a6'] };
@@ -92,7 +92,9 @@ function rendreListe() {
     const l = parAtc(P.ch);
     $('#filtres').innerHTML = FILTRES.map(([k, nom, f]) => `<button class="tab ${P.filtre === k ? 'on' : ''}" data-f="${k}">${nom} <b>${l.filter(f).length}</b></button>`).join('');
     const f = FILTRES.find(x => x[0] === P.filtre)[2], due = c => c.rappel && c.rappel <= auj() && !c.issue ? 0 : 1;
-    const rows = l.filter(f).filter(c => !P.q || [c.s.nom, c.s.ville, c.s.cp, c.s.contact, c.projet, c.moa].join(' ').toLowerCase().includes(P.q))
+    const h = P.filtre === 'histo'; $('#fHisto').classList.toggle('hidden', !h);
+    if (h) $('#fHisto').innerHTML = `<select class="input" data-h="hAn" aria-label="Année"><option value="">Toutes les années</option>${annees().map(a => `<option ${a === P.hAn ? 'selected' : ''}>${a}</option>`).join('')}</select><select class="input" data-h="hEtat" aria-label="État dans le fichier"><option value="">Tous les états</option><option value="1" ${P.hEtat === '1' ? 'selected' : ''}>Pas contacté</option>${Object.entries(ETAT_FICHIER).map(([k, n]) => `<option value="${k}" ${P.hEtat === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    const rows = l.filter(f).filter(c => !h || ((!P.hAn || c.date_dt.startsWith(P.hAn)) && (!P.hEtat || String(c.etat_fichier || 1) === P.hEtat))).filter(c => !P.q || [c.s.nom, c.s.ville, c.s.cp, c.s.contact, c.projet, c.moa].join(' ').toLowerCase().includes(P.q))
         .sort((x, y) => due(x) - due(y) || y.date_dt.localeCompare(x.date_dt));
     $('#list').innerHTML = (rows.slice(0, P.max).map(carte).join('') || `<div class="card empty">${P.filtre === 'rappel' ? 'Aucune relance prévue aujourd’hui.' : 'Rien ici pour le moment.'}</div>`)
         + (rows.length > P.max ? `<button class="btn" id="plus" style="justify-self:center">Afficher la suite (${rows.length - P.max})</button>` : '');
@@ -105,7 +107,7 @@ function carte(c) {
     const s = c.s, m = Fil.compter(msgSoc(s.id, c.atc), P.moi.role), tm = msgSoc(s.id, c.atc).length;
     return `<div class="card ch" data-id="${c.id}">
         <input type="checkbox" class="coche" data-sel="${s.id}" ${P.sel.has(s.id) ? 'checked' : ''} aria-label="Ajouter ${esc(s.nom)} à la tournée" title="Ajouter à la tournée">
-        <div><div class="r">${esc(s.nom)} ${puce(c.etat)}${m ? `<span class="nb" title="Messages non lus">${m}</span>` : ''}</div>
+        <div><div class="r">${esc(s.nom)} ${puce(etatCarte(c))}${!c.actif && c.etat_fichier > 1 ? `<span class="chip">${ETAT_FICHIER[c.etat_fichier]}</span>` : ''}${m ? `<span class="nb" title="Messages non lus">${m}</span>` : ''}</div>
             <div class="p">${esc(nomCh(c))}</div>
             <div class="c"><span>${jour(c.date_dt)}</span>${c.moa && c.projet ? `<span>${esc(c.moa)}</span>` : ''}
                 ${adr(s) ? `<a href="${itineraire(adr(s))}" target="_blank" rel="noopener" title="Itinéraire vers la société">📍 ${esc([s.cp, s.ville].filter(Boolean).join(' ') || s.adresse)}</a>` : ''}
@@ -116,6 +118,7 @@ function carte(c) {
         <button class="more" data-open aria-label="Ouvrir la fiche">›</button></div>`;
 }
 $('#filtres').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { P.filtre = b.dataset.f; P.max = 50; rendreListe(); } };
+$('#fHisto').onchange = e => { P[e.target.dataset.h] = e.target.value; P.max = 50; rendreListe(); };
 $('#q').oninput = e => { P.q = e.target.value.trim().toLowerCase(); P.max = 50; rendreListe(); };
 $('#list').onclick = e => {
     const k = e.target.closest('.ch'); if (!k) return; const c = P.ch.find(x => x.id === +k.dataset.id), st = e.target.closest('[data-step]');
@@ -195,7 +198,7 @@ function dessinerFiche() {
 }
 function blocCh(c, ouvert) {
     const ro = lecture() ? 'disabled' : '';
-    return `<details class="chf" data-ch="${c.id}" ${ouvert ? 'open' : ''}><summary><span>${esc(nomCh(c))}<small>${jour(c.date_dt)}${c.moa && c.projet ? ' · ' + esc(c.moa) : ''}${c.valeur ? ' · lot de ' + euro(c.valeur, 0) : ''}</small></span>${puce(c.etat)}</summary><div class="in">
+    return `<details class="chf" data-ch="${c.id}" ${ouvert ? 'open' : ''}><summary><span>${esc(nomCh(c))}<small>${jour(c.date_dt)}${c.moa && c.projet ? ' · ' + esc(c.moa) : ''}${c.valeur ? ' · lot de ' + euro(c.valeur, 0) : ''}</small></span>${puce(etatCarte(c))}</summary><div class="in">
         ${c.etat_fichier > 1 || c.note_fichier ? `<div class="muted" style="font-size:13px">Dans le fichier : ${esc([ETAT_FICHIER[c.etat_fichier], c.note_fichier].filter(Boolean).join(' · '))}</div>` : ''}
         ${!c.actif && !lecture() ? `<div><button class="btn sm" data-reprendre>↩ Remettre dans la liste de travail</button></div>` : ''}
         ${lecture() ? '' : `<label class="champ" style="max-width:190px">Date de l’action<input type="date" class="input" data-date value="${auj()}" max="${auj()}"></label>`}
@@ -297,7 +300,9 @@ function stats(l) {
     return { n: l.length, contactes: co, appel: a('appel'), mail: a('mail'), rencontre: a('rencontre'), presentation: a('presentation'), devis: a('devis'), gagnes: g.length, perdus: p, sans: l.filter(c => c.issue === 'sans_suite').length,
         montant: g.reduce((t, c) => t + (+c.montant || 0), 0), retard: l.filter(c => !c.issue && c.rappel && c.rappel < auj()).length, reussite: g.length + p ? pct(g.length, g.length + p) : null, der: l.flatMap(c => c.act).reduce((d, x) => x.date > d ? x.date : d, '') };
 }
-const perimetre = () => P.ch.filter(c => c.actif).filter(PERIODES.find(x => x[0] === P.per)[2]);
+// Années précédentes : P.per vaut 'h' (toutes) ou 'h2023'
+const passe = () => P.per[0] === 'h', annees = () => [...new Set(P.ch.filter(c => c.date_dt < DEBUT).map(c => c.date_dt.slice(0, 4)))].sort().reverse();
+const perimetre = () => passe() ? P.ch.filter(c => c.date_dt < DEBUT && c.date_dt.startsWith(P.per.slice(1))) : P.ch.filter(c => c.actif).filter(PERIODES.find(x => x[0] === P.per)[2]);
 const parCommercial = l => [...new Set(l.map(c => c.atc || ''))].map(a => ({ nom: a || 'À attribuer', cle: a || '?', ...stats(l.filter(c => (c.atc || '') === a)) })).sort((a, b) => b.gagnes - a.gagnes || pct(b.contactes, b.n) - pct(a.contactes, a.n) || b.n - a.n);
 $('#periodes').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { P.per = b.dataset.per; rendreBoard(); } };
 const XLS = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
@@ -305,7 +310,7 @@ $('#xReport').onclick = async () => {
     try {
         await charger1(XLS); const l = perimetre(), wb = XLSX.utils.book_new(), der = (c, t) => c.act.filter(x => x.type === t).at(-1)?.date || '';
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(parCommercial(l).map(a => ({ Commercial: a.nom, Reçus: a.n, Contactés: a.contactes, 'Taux de contact %': pct(a.contactes, a.n), Appelés: a.appel, Mails: a.mail, Rencontrés: a.rencontre, Présentés: a.presentation, Devis: a.devis, Gagnés: a.gagnes, Perdus: a.perdus, 'Sans suite': a.sans, 'Taux de réussite %': a.reussite ?? '', 'Montant HT': a.montant, 'Relances en retard': a.retard }))), 'Par commercial');
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(l.map(c => ({ Commercial: c.atc || 'À attribuer', Société: c.s.nom, CP: c.s.cp, Ville: c.s.ville, Contact: c.s.contact, Téléphone: c.s.tel, Mail: c.s.mail, 'Date Double Trade': c.date_dt, Chantier: c.projet, 'Donneur d’ordre': c.moa, État: ETATS[c.etat][0], Appel: der(c, 'appel'), 'Mail envoyé': der(c, 'mail'), Rencontre: der(c, 'rencontre'), Présentation: der(c, 'presentation'), Devis: der(c, 'devis'), 'À relancer le': c.rappel || '', Issue: c.issue || '', 'Montant HT': +c.montant || '', Motif: c.motif || '', 'Dernier message': msgSoc(c.s.id, c.atc).at(-1)?.texte || '' }))), 'Chantiers');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(l.map(c => ({ Commercial: c.atc || 'À attribuer', Société: c.s.nom, CP: c.s.cp, Ville: c.s.ville, Contact: c.s.contact, Téléphone: c.s.tel, Mail: c.s.mail, 'Date Double Trade': c.date_dt, Chantier: c.projet, 'Donneur d’ordre': c.moa, État: ETATS[etatCarte(c)][0], 'État dans le fichier': ETAT_FICHIER[c.etat_fichier] || 'Pas contacté', Appel: der(c, 'appel'), 'Mail envoyé': der(c, 'mail'), Rencontre: der(c, 'rencontre'), Présentation: der(c, 'presentation'), Devis: der(c, 'devis'), 'À relancer le': c.rappel || '', Issue: c.issue || '', 'Montant HT': +c.montant || '', Motif: c.motif || '', 'Dernier message': msgSoc(c.s.id, c.atc).at(-1)?.texte || '' }))), 'Chantiers');
         XLSX.writeFile(wb, `Report professionnel ${auj()}.xlsx`);
     } catch (e) { toast(e.message, true); }
 };

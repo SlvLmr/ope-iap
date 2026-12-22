@@ -66,6 +66,23 @@ function boardAtc(l, moi, nom) {
 }
 const motifTop = l => { const m = {}; l.forEach(c => c.motif && (m[c.motif] = (m[c.motif] || 0) + 1)); const x = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; return x ? `1er motif : ${x[0].toLowerCase()}` : 'aucun motif saisi'; };
 
+// ─── Années précédentes : lecture de l'état inscrit dans le fichier ───
+const HETATS = { 1: ['🔴', 'Pas contactés', '#e34948'], 4: ['⏰', 'À relancer', '#eda100'], 2: ['👍', 'Intéressés', '#2a78d6'], 5: ['🧾', 'Devis ou commande', '#4a3aa7'], 3: ['✖️', 'Pas intéressés', '#8a90a6'] };
+const hE = c => HETATS[c.etat_fichier] ? c.etat_fichier : 1;
+const segH = (l, haut) => { const n = l.length || 1; return `<div class="seg ${haut ? 'haut' : ''}">${[1, 4, 2, 5, 3].map(k => { const v = l.filter(c => hE(c) === k).length; return v ? `<i class="${k === 4 ? 'contact' : ''}" style="flex:${v};background:${HETATS[k][2]}" tabindex="0" data-tip="${HETATS[k][1]} : ${v} (${pct(v, l.length)} %)">${haut && v / n >= .08 ? pct(v, l.length) + ' %' : ''}</i>` : ''; }).join('')}</div>`; };
+const legH = l => `<div class="leg">${[1, 4, 2, 5, 3].map(k => `<span><i style="background:${HETATS[k][2]}"></i>${HETATS[k][0]} ${HETATS[k][1]}${l ? ` <b>${l.filter(c => hE(c) === k).length}</b>` : ''}</span>`).join('')}</div>`;
+function boardPasse(l, un) {
+    const an = P.per.slice(1), nom = an || `${annees().at(-1)} à ${annees()[0]}`, n = k => l.filter(c => hE(c) === k).length, vus = l.length - n(1);
+    if (!l.length) return `<div class="card empty">📭 <b>Aucun chantier en ${nom} pour cette sélection.</b></div>`;
+    const regs = f => { const m = new Map(); l.forEach(c => { const k = f(c); if (k) { const x = m.get(k) || { nom: k, n: 0, c: 0 }; x.n++; x.c += hE(c) > 1 ? 1 : 0; m.set(k, x); } }); return [...m.values()]; };
+    const lignes = un ? '' : `<h2 class="sec">Commerciaux</h2><div class="card"><div class="bd">${legH()}<div class="equipe passe">${regs(c => c.atc || '?').sort((a, b) => b.n - a.n).map(a => { const x = l.filter(c => (c.atc || '?') === a.nom), nm = a.nom === '?' ? 'À attribuer' : a.nom; return `<button data-qui="${esc(a.nom)}"><i class="av">${esc(nm.slice(0, 2).toUpperCase())}</i><span class="nm"><b>${esc(nm)}</b><small>${pl(a.n, 'chantier')}</small></span><span class="br">${segH(x)}</span><span class="ch3"><b>${pct(a.c, a.n)} %</b><small>contactés</small></span></button>`; }).join('')}</div><p class="vide">Par portefeuille actuel : les chantiers d’un ancien commercial apparaissent chez celui qui les a repris.</p></div></div>`;
+    return `<p class="phrase">${an ? `En ${an}` : `De ${nom}`} : ${pl(l.length, 'chantier')}, dont ${vus} avec un suivi noté dans le fichier. ${n(4) + n(2) + n(5) ? `<b>${n(4) + n(2) + n(5)} méritent peut-être une reprise</b> (à relancer, intéressés ou devis).` : ''}</p>
+    <div class="grille g4">${jauge(pct(vus, l.length), 'Contactés', `${vus} sur ${l.length}`)}${tuile('⏰', n(4), 'à relancer', 'd’après le fichier', 'h4')}${tuile('👍', n(2), 'intéressés', 'd’après le fichier', 'h2')}${tuile('🧾', n(5), 'devis ou commande', 'd’après le fichier', 'h5')}</div>
+    <h2 class="sec">État noté dans le fichier</h2><div class="card"><div class="bd">${segH(l, true)}${legH(l)}</div></div>${lignes}
+    <div class="row2">${carteB('📅 Chantiers par année', zones(annees().map(a => { const x = parAtc(P.ch).filter(c => c.date_dt.startsWith(a)); return { nom: a, n: x.length, c: x.filter(c => hE(c) > 1).length }; })))}${carteB(un ? '📍 Départements' : '🗺️ Régions', zones(regs(un ? c => dep(c) && 'Dép. ' + dep(c) : c => REG_DE[dep(c)]).sort((a, b) => b.n - a.n).slice(0, 13)), '<button class="btn sm" data-va="Carte">Voir la carte</button>')}</div>
+    <p class="vide">Rencontres, présentations et montants gagnés ne figurent pas dans le fichier : ils ne peuvent pas être calculés pour ces années.</p>`;
+}
+
 // ─── Tableau de bord direction ───
 function boardDirection(l) {
     const s = stats(l), t = tendance(l), par = parCommercial(l), muets = devisMuets(l), avec = new Set(l.map(c => c.atc));
@@ -91,17 +108,18 @@ const tableAtc = par => `<thead><tr><th>Commercial</th><th class="r">Reçus</th>
 
 function rendreBoard() {
     const l = parAtc(perimetre()), un = estAtc() || P.fAtc;
-    $('#periodes').innerHTML = PERIODES.map(([k, n]) => `<button class="tab ${P.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('');
+    $('#periodes').innerHTML = PERIODES.map(([k, n]) => `<button class="tab ${P.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('') + `<select class="input ans ${passe() ? 'on' : ''}" aria-label="Années précédentes"><option value="" ${passe() ? '' : 'selected'} disabled>🗂 Années précédentes</option><option value="h" ${P.per === 'h' ? 'selected' : ''}>Tout l’historique</option>${annees().map(a => `<option value="h${a}" ${P.per === 'h' + a ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
     $('#xReport').classList.toggle('hidden', estAtc());
     const ouvert = $('#board details')?.open;
-    $('#board').innerHTML = un ? boardAtc(l, estAtc(), P.fAtc === '?' ? 'À attribuer' : P.fAtc) : boardDirection(l);
+    $('#board').innerHTML = passe() ? boardPasse(l, un) : un ? boardAtc(l, estAtc(), P.fAtc === '?' ? 'À attribuer' : P.fAtc) : boardDirection(l);
     if (ouvert && $('#board details')) $('#board details').open = true;
 }
+$('#periodes').onchange = e => { P.per = e.target.value; rendreBoard(); };
 $('#board').onclick = e => {
     const v = e.target.closest('[data-va]'), q = e.target.closest('[data-qui]'), p = e.target.closest('[data-p]');
     if (p) { P.pas = p.dataset.p; rendreBoard(); }
     else if (q) { P.fAtc = q.dataset.qui; rendre(); scrollTo({ top: 0, behavior: 'smooth' }); }
-    else if (v) { if (['Carte', 'Messages'].includes(v.dataset.va)) vue(v.dataset.va); else { P.filtre = v.dataset.va; P.max = 50; vue('Liste'); } scrollTo(0, 0); }
+    else if (v) { const x = v.dataset.va; if (x === 'Carte' && passe()) P.histo = true; if (['Carte', 'Messages'].includes(x)) vue(x); else if (/^h\d$/.test(x)) { P.filtre = 'histo'; P.hEtat = x[1]; P.hAn = P.per.slice(1); P.max = 50; vue('Liste'); } else { P.filtre = v.dataset.va; P.max = 50; vue('Liste'); } scrollTo(0, 0); }
 };
 // Info-bulle commune (survol ou clavier)
 const bulle = document.createElement('div'); bulle.className = 'tip hidden'; document.body.appendChild(bulle);
