@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/visuels.css">
 <style>
     .hello { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 6px 0 20px; }
     .hello h1 { margin: 0; font-size: 30px; letter-spacing: -.03em; }
@@ -99,7 +100,7 @@
     @media (max-width: 900px) { .kitgrid { grid-template-columns: 1fr; } }
 
     /* Choix du marché */
-    .choix { width: 100%; max-width: 760px; text-align: center; } .choix .logo { margin: 0 auto 24px; }
+    .choix { width: 100%; max-width: 760px; text-align: center; } .choix .logo { margin: 0 auto 24px; } .choix .av { margin: 0 auto 14px; }
     .tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .tuiles a { display: grid; gap: 8px; justify-items: center; padding: 34px 24px; border-radius: 24px; background: rgba(255, 255, 255, .05); border: 1px solid var(--ink-line); text-decoration: none; color: #fff; transition: transform .15s, border-color .15s; }
     .tuiles a:hover, .tuiles a:focus-visible { transform: translateY(-3px); border-color: var(--accent); }
@@ -156,7 +157,7 @@
 <!-- Choix du marché -->
 <div class="login hidden" id="choix"><div class="choix">
     <img class="logo" src="img/logo-picard.png" alt="Picard Serrures">
-    <h1 id="choixNom"></h1><p>Sur quel marché travailles-tu ?</p>
+    <span id="choixPhoto"></span><h1 id="choixNom"></h1><p>Sur quel marché travailles-tu ?</p>
     <div class="tuiles">
         <a href="atc.html?u=res"><span>🏠</span><b>Résidentiel</b><small>Opérations auprès des installateurs agréés : serrures « Coup de boost »</small></a>
         <a href="pro.html"><span>🏗️</span><b>Professionnel</b><small>Sociétés attributaires et chantiers : appels, rencontres, devis, carte</small></a>
@@ -168,26 +169,22 @@
     <div class="topbar"><div class="in">
         <img class="logo" src="img/logo-picard.png" alt="Picard">
         <nav class="univers"><a class="on" href="atc.html?u=res">Résidentiel</a><a href="pro.html">Professionnel</a></nav>
-        <span class="hidden" id="qui"></span>
         <div class="sp"></div>
         <div class="countdown" id="cd"></div>
+        <span class="hidden" id="qui"></span>
         <a class="btn sm hide-m" href="index.html" target="_blank">Présentation</a>
         <button class="btn sm" id="logout">Quitter</button>
     </div></div>
 
+    <nav class="navp" aria-label="Navigation"><div id="vues">
+        <button class="on" data-v="board">📊 Tableau de bord</button><button data-v="todo">🏪 Mes IAP</button><button data-v="kit">✉️ Mail, bon de commande &amp; post</button><button data-v="args">🔒 Argumentaire &amp; prix</button>
+    </div></nav>
     <div class="wrap">
-        <div class="hello">
-            <div><h1 id="bonjour">Bonjour</h1><p id="sous"></p></div>
-            <div class="tabs" id="vues">
-                <button class="tab on" data-v="todo">To-do phoning</button>
-                <button class="tab" data-v="kit">Mail, bon de commande & post</button>
-                <button class="tab" data-v="args">Argumentaire & prix</button>
-            </div>
-        </div>
+        <div class="tete"><div class="ident"><span id="photo"></span><div><h1 id="bonjour">Bonjour</h1><p id="sous"></p></div></div></div>
 
-        <section id="vTodo">
-            <div class="card obj hidden" id="objectif"></div>
-            <div class="kpis" id="kpis"></div>
+        <section id="vBoard"><div id="board"></div><div class="card obj hidden" id="objectif" style="margin:16px 0 0"></div></section>
+
+        <section id="vTodo" class="hidden">
             <div class="tools">
                 <div class="tabs" id="filtres"></div>
                 <div class="sp"></div>
@@ -239,6 +236,9 @@
 <script src="js/offre.js"></script>
 <script src="js/api.js"></script>
 <script src="js/messages.js"></script>
+<script src="js/visuels.js"></script>
+<script src="js/apercu.js"></script>
+<script src="js/res-board.js"></script>
 <script src="js/atc.js"></script>
 </body>
 </html>

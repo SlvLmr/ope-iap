@@ -41,6 +41,10 @@ Mini CRM des chantiers attribués, source **Double Trade**. Après son code (`at
 - **Import** (`js/pro-import.js`) : lit le fichier « société attributaires », ne garde que Double Trade, remet chantier et donneur d’ordre dans l’ordre (colonnes inversées avant 2023). Ne touche jamais aux saisies ; un chantier absent est archivé. L’onglet « Import & attributions » dit à qui va chaque nom du fichier.
 - Base : [`sql/pro.sql`](sql/pro.sql), à exécuter après `schema.sql`. `data/communes.json` (geo.api.gouv.fr) place les sociétés sur leur commune ; fond de carte IGN.
 
+## Tableaux de bord et aperçu
+- `js/visuels.js` et `css/visuels.css` : jauges, tuiles, barres, info-bulles, communs aux deux marchés. `js/res-board.js` : résidentiel. `js/pro-board.js` : professionnel.
+- `js/apercu.js` : **« Voir en tant que »**, dans la barre du haut pour la direction. Affiche l’espace d’un ATC en lecture seule (rien n’est enregistré, les messages ne sont pas marqués comme lus) ; le choix suit d’un marché à l’autre jusqu’au retour à la vue direction.
+
 ## Short réseaux sociaux
 `short/` : vidéo de 20 s au format Instagram 4:5 (1080 × 1350, MP4 ; acceptée dans le fil Instagram / Facebook et en Reel) pour les pages des IAP, qui reprend le post réseaux sociaux et les produits de l’offre, sans les prix revendeurs. Elle se termine par l’appel à l’action et l’animation Picard Serrures.
 - `short/index.html` : l’animation (aperçu en boucle dans le navigateur) ;

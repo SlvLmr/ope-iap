@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/pro.css">
+<link rel="stylesheet" href="css/visuels.css">
 </head>
 <body>
 <div class="login" id="login">
@@ -36,8 +37,8 @@
     <nav class="navp" aria-label="Navigation"><div id="vues"></div></nav>
     <div class="wrap">
         <div class="tete">
-            <div><button class="retour hidden" id="retour">← Toute l’équipe</button><h1 id="titre"></h1><p id="sous"></p></div>
-            <label class="qui hidden" id="quiBloc">Commercial<select class="input sel-atc"></select></label>
+            <div><button class="retour hidden" id="retour">← Toute l’équipe</button><div class="ident"><span id="photo"></span><div><h1 id="titre"></h1><p id="sous"></p></div></div></div>
+            <label class="choixcom hidden" id="quiBloc">Commercial<select class="input sel-atc"></select></label>
         </div>
 
         <section id="vBoard" class="hidden">
@@ -84,6 +85,8 @@
 <script src="js/offre.js"></script>
 <script src="js/api.js"></script>
 <script src="js/messages.js"></script>
+<script src="js/visuels.js"></script>
+<script src="js/apercu.js"></script>
 <script src="js/pro-import.js"></script>
 <script src="js/pro.js"></script>
 <script src="js/pro-board.js"></script>

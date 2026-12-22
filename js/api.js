@@ -30,6 +30,7 @@ const API = (() => {
         objectifMaj: (nom, prenom, ca, objectif) => rpc('boost_objectif_maj', { p_code: code, p_nom: nom, p_prenom: prenom, p_ca: ca, p_objectif: objectif }),
         message: ({ iap, societe, atc, chantier, texte, rappel }) => rpc('boost_message', { p_code: code, p_iap: iap || null, p_societe: societe || null, p_chantier: chantier || null, p_atc: atc || null, p_texte: texte, p_rappel: rappel || null }),
         messagesLus: ({ iap, societe, atc }) => rpc('boost_messages_lus', { p_code: code, p_iap: iap || null, p_societe: societe || null, p_atc: atc || null }),
+        photos: () => rpc('boost_photos', { p_code: code }),
         pro: {
             donnees: () => rpc('boost_pro_donnees', { p_code: code }),
             action: (ch, type, date) => rpc('boost_pro_action', { p_code: code, p_chantier: ch, p_type: type, p_date: date || null }),

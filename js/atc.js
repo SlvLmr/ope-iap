@@ -1,7 +1,7 @@
 /* ============================================================
    OPÉ IAP — Espace ATC : to-do phoning
    ============================================================ */
-const A = { moi: null, iap: [], filtre: 'todo', q: '', ouvert: null };
+const A = { moi: null, iap: [], filtre: 'tous', q: '', ouvert: null };
 const $ = s => document.querySelector(s);
 const ORDRE_STATUT = { ELITE: 0, PREMIUM: 1, OFFICIEL: 2 };
 const auj = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ
@@ -15,14 +15,21 @@ async function demarrer(code) {
     const err = $('#loginErr'); err.textContent = '';
     try {
         A.moi = await API.connexion(code);
-        if (A.moi.role !== 'atc') { location.href = 'suivi.html'; return; }
+        if (A.moi.role !== 'atc') { // la direction peut regarder l'espace d'un ATC, en lecture seule
+            const comme = A.moi.role === 'direction' && Apercu.nom(), atcs = comme ? (await API.tableau()).atc : [], a = atcs.find(x => x.nom === comme);
+            if (!a) { location.href = 'suivi.html'; return; }
+            A.moi = { ...a, role: 'atc', apercu: true };
+            Apercu.dessiner(atcs, n => { location.href = n ? 'atc.html?u=res' : 'suivi.html'; });
+        }
         $('#login').classList.add('hidden');
         if (!new URLSearchParams(location.search).has('u')) { // on choisit d'abord son marché
-            $('#choixNom').textContent = `Bonjour ${A.moi.prenom || A.moi.nom} 👋`; $('#choix').classList.remove('hidden'); return;
+            $('#choixNom').textContent = `Bonjour ${A.moi.prenom || A.moi.nom} 👋`; $('#choixPhoto').innerHTML = avatar(A.moi.nom, 'grand'); $('#choix').classList.remove('hidden'); Photos.charger().then(ok => { if (ok) $('#choixPhoto').innerHTML = avatar(A.moi.nom, 'grand'); }); return;
         }
         $('#app').classList.remove('hidden');
-        $('#qui').textContent = '· ' + A.moi.nom;
+        if (!A.moi.apercu) $('#qui').textContent = A.moi.nom;
         $('#bonjour').textContent = `Bonjour ${A.moi.prenom || A.moi.nom} 👋`;
+        const photo = () => { $('#photo').innerHTML = avatar(A.moi.nom, 'grand'); document.querySelector('.bandeau .av')?.replaceWith(document.createRange().createContextualFragment(avatar(A.moi.nom))); };
+        photo(); Photos.charger().then(ok => ok && photo());
         compteARebours($('#cd'));
         await charger();
     } catch (e) {
@@ -38,17 +45,17 @@ if (codeLien) history.replaceState(null, '', location.pathname + location.search
 if (codeLien || API.code) demarrer(codeLien || API.code); else $('#code').focus();
 
 async function charger() {
-    try { A.iap = await API.mesIap(); rendre(); }
+    try { A.iap = await API.mesIap(); if (A.moi.apercu) A.iap = A.iap.filter(i => i.atc === A.moi.nom); rendre(); }
     catch (e) { toast(e.message, true); }
 }
 
 // ─── Vues ───
-document.querySelectorAll('#vues .tab').forEach(b => b.onclick = () => {
-    document.querySelectorAll('#vues .tab').forEach(x => x.classList.toggle('on', x === b));
-    $('#vTodo').classList.toggle('hidden', b.dataset.v !== 'todo');
-    $('#vKit').classList.toggle('hidden', b.dataset.v !== 'kit');
-    $('#vArgs').classList.toggle('hidden', b.dataset.v !== 'args');
-});
+function vue(v) {
+    document.querySelectorAll('#vues button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+    ['board', 'todo', 'kit', 'args'].forEach(k => $('#v' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v));
+}
+document.querySelectorAll('#vues button').forEach(b => b.onclick = () => vue(b.dataset.v));
+$('#board').onclick = e => { const v = e.target.closest('[data-va]'); if (v) { A.filtre = v.dataset.va; rendreFiltres(); rendreListe(); vue('todo'); scrollTo(0, 0); } };
 const signature = () => [A.moi?.prenom, A.moi?.nom].filter(Boolean).join(' ');
 
 // ─── Kit : mail type & bon de commande vierge ───
@@ -65,10 +72,11 @@ $('#kCopObj').onclick = async () => { await navigator.clipboard.writeText(mailOb
 $('#q').oninput = e => { A.q = e.target.value.trim().toLowerCase(); rendreListe(); };
 
 const FILTRES = [
-    { k: 'todo', nom: 'À traiter', f: i => !i.suivi?.commande },
-    { k: 'jour', nom: 'À rappeler', f: i => i.suivi?.rappel && i.suivi.rappel <= auj() && !i.suivi?.commande },
-    { k: 'zero', nom: 'Pas encore appelés', f: i => !i.suivi?.appel },
-    { k: 'cmd', nom: 'Commandés', f: i => !!i.suivi?.commande },
+    { k: 'relance', nom: '🔁 Contactés sans commande', f: i => ['contact', 'presente'].includes(etatRes(i)) },
+    { k: 'jour', nom: '⏰ À rappeler', f: i => i.suivi?.rappel && i.suivi.rappel <= auj() && !i.suivi?.commande },
+    { k: 'zero', nom: '🔴 Jamais contactés', f: i => etatRes(i) === 'neuf' },
+    { k: 'cmd', nom: '🏆 Commandés', f: i => !!i.suivi?.commande },
+    { k: 'msg', nom: '💬 Non lus', f: i => Fil.compter(i.messages, 'atc') > 0 },
     { k: 'tous', nom: 'Tous', f: () => true },
 ];
 
@@ -85,6 +93,7 @@ function rendreObjectif(caOpe) {
     let msg;
     if (reste <= 0) msg = `Objectif déjà dépassé de <b>${euro(-reste, 0)}</b> 🎉 Chaque commande de l’opération est du bonus${caOpe ? ` : déjà <b>+${euro(caOpe, 0)}</b>` : ''}.`;
     else if (apres <= 0) msg = `Avec l’opération, ton objectif est <b>atteint</b> 🎉 (+${euro(-apres, 0)}).`;
+    else if (opeFinie()) msg = `${caOpe ? `L’opération a couvert <b>${Math.max(1, Math.round(caOpe / reste * 100))} %</b> du reste à faire. ` : ''}Encore <b>${euro(apres, 0)}</b> pour atteindre l’objectif.`;
     else if (caOpe) msg = `L’opération couvre déjà <b>${Math.round(caOpe / reste * 100)} %</b> de ton reste à faire. Encore <b>${euro(apres, 0)}</b>, soit l’équivalent de ${Math.ceil(apres / p3.promo)} Présence 3.`;
     else msg = `L’opération est l’occasion de le réduire : <b>${euro(reste, 0)}</b>, c’est l’équivalent de ${Math.ceil(reste / p3.promo)} Présence 3 au prix opé.`;
     el.innerHTML = `<div>
@@ -99,18 +108,11 @@ function rendreObjectif(caOpe) {
 }
 
 function rendreKpis() {
-    const n = A.iap.length, c = k => A.iap.filter(i => i.suivi?.[k]).length;
+    const n = A.iap.length;
     const ca = A.iap.reduce((t, i) => t + (+i.suivi?.montant || 0), 0);
-    const pct = (v) => n ? Math.round(v / n * 100) : 0;
     rendreObjectif(ca);
-    $('#sous').textContent = `${n} IAP dans ton portefeuille · ${OPE.finTexte}`;
-    $('#kpis').innerHTML = [
-        ['Appelés', c('appel'), `sur ${n} IAP`, pct(c('appel'))],
-        ['Mails envoyés', c('mail'), `${pct(c('mail'))} % des IAP`, pct(c('mail'))],
-        ['Présentations', c('presentation'), `${pct(c('presentation'))} % des IAP`, pct(c('presentation'))],
-        ['Commandes', c('commande'), c('appel') ? `${Math.round(c('commande') / c('appel') * 100)} % des appelés` : '—', pct(c('commande'))],
-        ['CA opération', euro(ca, 0), 'HT, prix promo', null],
-    ].map(([l, v, s, p]) => `<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="s">${s}</div>${p == null ? '' : `<div class="bar"><i style="width:${p}%"></i></div>`}</div>`).join('');
+    $('#sous').textContent = `${n} IAP dans ton portefeuille · opération « Coup de boost » ${opeFinie() ? 'terminée le 27 novembre 2026' : OPE.finTexte}`;
+    $('#board').innerHTML = boardResAtc(A.iap, { moi: true, nom: A.moi.nom, role: 'atc' });
 }
 
 function rendreFiltres() {
@@ -153,6 +155,7 @@ function rendreListe() {
 
 // ─── Mises à jour ───
 async function maj(id, data, silencieux) {
+    if (A.moi.apercu) { toast('Aperçu en lecture seule : rien n’est enregistré.', true); rendreListe(); return; }
     const i = A.iap.find(x => x.id === id);
     try {
         const r = await API.maj(id, data);
@@ -251,17 +254,17 @@ function rendreFiche(i, garderSaisie) {
     $('#fCmd').onclick = async () => {
         const qq = lireQ();
         if (!Object.keys(qq).length) { toast('Saisis au moins une quantité.', true); return; }
-        await maj(i.id, { quantites: qq, commande: true, appel: true }, true);
+        if (!await maj(i.id, { quantites: qq, commande: true, appel: true }, true)) return;
         toast(`Commande enregistrée : ${euro(montantDe(qq))} HT 🎉`); fermer();
     };
-    $('#fCmdAnn') && ($('#fCmdAnn').onclick = async () => { await maj(i.id, { quantites: {}, commande: false }, true); toast('Commande annulée'); rendreFiche(i); });
+    $('#fCmdAnn') && ($('#fCmdAnn').onclick = async () => { if (!await maj(i.id, { quantites: {}, commande: false }, true)) return; toast('Commande annulée'); rendreFiche(i); });
     $('#fMail').onclick = async () => {
         const to = (i.mail || '').split(';').map(m => m.trim()).filter(Boolean).join(',');
         // Le mail mis en forme est aussi copié : si la messagerie tronque le texte, il suffit de le coller
         await copierMail(i, signature()).catch(() => {});
         location.href = `mailto:${to}?subject=${encodeURIComponent(mailObjet())}&body=${encodeURIComponent(mailTexte(i, signature()))}`;
         toast('Mail ouvert et copié : en cas de souci, colle-le (Ctrl+V)');
-        if (!i.suivi?.mail) maj(i.id, { mail: true }, true).then(() => setTimeout(() => toast('Étape « Mail » cochée ✓'), 2500));
+        if (!i.suivi?.mail && !A.moi.apercu) maj(i.id, { mail: true }, true).then(() => setTimeout(() => toast('Étape « Mail » cochée ✓'), 2500));
     };
     $('#fCopie').onclick = async () => {
         try {

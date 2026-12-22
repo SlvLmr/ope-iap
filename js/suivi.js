@@ -15,9 +15,10 @@ async function demarrer(code) {
         $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
         $('#qui').textContent = '· ' + S.moi.nom;
         $('#tabCodes').classList.toggle('hidden', S.moi.role !== 'direction');
-        $('#btnImport').classList.toggle('hidden', S.moi.role !== 'direction');
+        Apercu.sortir();
         compteARebours($('#cd'));
         await charger();
+        Photos.charger().then(ok => { if (ok) { rendreBoard(); entete(); } });
         setInterval(() => { if (!document.hidden) charger(true); }, 60000);
     } catch (e) {
         API.deconnexion(); $('#login').classList.remove('hidden'); $('#app').classList.add('hidden');
@@ -33,16 +34,30 @@ async function charger(silencieux) {
     try {
         S.data = await API.tableau();
         if (S.moi.role === 'direction') S.codes = await API.codes();
-        rendre();
-        $('#maj').textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · actualisation automatique chaque minute`;
+        S.heure = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); S.vue ||= 'board'; rendre(); entete();
+        if (S.moi.role === 'direction') Apercu.dessiner(S.data.atc, n => { if (n) location.href = 'atc.html?u=res'; });
     } catch (e) { if (!silencieux) toast(e.message, true); }
 }
 
-document.querySelectorAll('#vues .tab').forEach(b => b.onclick = () => vue(b.dataset.v));
+document.querySelectorAll('#vues button').forEach(b => b.onclick = () => vue(b.dataset.v));
 function vue(v) {
-    document.querySelectorAll('#vues .tab').forEach(x => x.classList.toggle('on', x.dataset.v === v));
-    ['board', 'detail', 'codes'].forEach(k => $('#v' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v));
+    S.vue = v; document.querySelectorAll('#vues button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+    ['board', 'detail', 'codes'].forEach(k => $('#v' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v)); entete();
 }
+function entete() {
+    const codes = S.vue === 'codes', a = S.data.atc.find(x => x.nom === S.fAtc), l = S.data.iap.filter(i => !S.fAtc || i.atc === S.fAtc);
+    $('#titre').textContent = codes ? 'Codes, objectifs & import' : a ? Apercu.complet(a) : 'Toute l’équipe';
+    $('#maj').innerHTML = codes ? 'Accès des commerciaux, objectifs annuels et listing des IAP' : `<b>${l.length}</b> IAP · opération « Coup de boost » ${opeFinie() ? 'terminée' : 'en cours'} · mis à jour à ${S.heure}`;
+    $('#photo').innerHTML = !codes && S.fAtc ? avatar(S.fAtc, 'grand') : '';
+    $('#quiBloc').classList.toggle('hidden', codes); $('#retour').classList.toggle('hidden', codes || !S.fAtc); $('#btnImport').classList.toggle('hidden', !codes);
+}
+const choisirAtc = n => { S.fAtc = n; $('#fAtc').value = n; rendreBoard(); rendreDetail(); entete(); };
+$('#retour').onclick = () => choisirAtc('');
+$('#board').onclick = e => {
+    const q = e.target.closest('[data-qui]'), v = e.target.closest('[data-va]');
+    if (q) { choisirAtc(q.dataset.qui); scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (v) { S.fEtat = { zero: 'zero', relance: 'relance', jour: 'relance' }[v.dataset.va] || ''; $('#fEtat').value = S.fEtat; rendreDetail(); vue('detail'); scrollTo(0, 0); }
+};
 
 function rendre() { rendreBoard(); rendreDetail(); if (S.moi.role === 'direction') rendreCodes(); }
 
@@ -55,40 +70,23 @@ function stats(list) {
 }
 const reste = a => a.objectif == null ? null : +a.objectif - (+a.ca_actuel || 0);
 function rendreBoard() {
-    const iap = S.data.iap, t = stats(iap);
-    const avecObj = S.data.atc.filter(a => reste(a) > 0);
-    const resteTotal = avecObj.reduce((s, a) => s + reste(a), 0);
-    const resteApres = avecObj.reduce((s, a) => s + Math.max(0, reste(a) - stats(iap.filter(i => i.atc === a.nom)).ca), 0);
-    $('#kpis').innerHTML = [
-        ['CA opération', euro(t.ca, 0), 'HT, prix promo'],
-        ['Commandes', t.commande, `${pct(t.commande, t.appel)} % des IAP appelés`],
-        ['Serrures vendues', t.unites, t.commande ? `${(t.unites / t.commande).toFixed(1).replace('.', ',')} par commande` : '—'],
-        ['Panier moyen', t.commande ? euro(t.ca / t.commande, 0) : '—', 'HT par commande'],
-        ['IAP appelés', `${t.appel} / ${t.n}`, `${pct(t.appel, t.n)} % du réseau`, pct(t.appel, t.n)],
-        ...(resteTotal > 0 ? [['Reste à faire ATC', euro(resteApres, 0), `objectifs annuels · l’opé en couvre ${pct(resteTotal - resteApres, resteTotal)} %`, pct(resteTotal - resteApres, resteTotal)]] : []),
-    ].map(([l, v, s, p]) => `<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="s">${s}</div>${p == null ? '' : `<div class="bar"><i style="width:${p}%"></i></div>`}</div>`).join('');
-
-    $('#funnel').innerHTML = [['IAP', t.n], ...ETAPES.map(e => [e.nom, t[e.k]])].map(([l, v]) =>
-        `<div class="f"><span>${l}</span><div class="t"><i style="width:${pct(v, t.n)}%">${pct(v, t.n) >= 8 ? pct(v, t.n) + ' %' : ''}</i></div><span class="v">${v}</span></div>`).join('');
-
-    const parRef = REFS.map(r => { const u = iap.reduce((a, i) => a + (+i.suivi?.quantites?.[r.id] || 0), 0); return { r, u, ca: u * r.promo }; });
-    $('#refs').innerHTML = `<thead><tr><th>Référence</th><th class="r">Qté</th><th class="r">CA HT</th></tr></thead><tbody>` +
-        parRef.map(x => `<tr><td><b>${esc(x.r.nom)}</b> <span class="muted">${esc(x.r.cyl)}</span></td><td class="r num">${x.u}</td><td class="r num">${euro(x.ca, 0)}</td></tr>`).join('') +
-        `<tr><td><b>Total</b></td><td class="r num"><b>${t.unites}</b></td><td class="r num"><b>${euro(t.ca, 0)}</b></td></tr></tbody>`;
-
+    const iap = S.data.iap;
     const atcs = S.data.atc.map(a => ({ ...a, ...stats(iap.filter(i => i.atc === a.nom)) })).filter(a => a.n).sort((a, b) => b.ca - a.ca || b.commande - a.commande || b.appel / (b.n || 1) - a.appel / (a.n || 1));
-    $('#atcs').innerHTML = `<thead><tr><th></th><th>ATC</th><th class="r">IAP</th><th>Appelés</th><th class="r">Mails</th><th class="r">Présent.</th><th class="r">Cdes</th><th class="r">CA opé HT</th>
+    const tableau = `<thead><tr><th></th><th>ATC</th><th class="r">IAP</th><th>Appelés</th><th class="r">Mails</th><th class="r">Présent.</th><th class="r">Cdes</th><th class="r">CA opé HT</th>
         <th class="r">CA actuel</th><th class="r">Objectif</th><th class="r">Reste à faire</th><th>Atteinte (avec opé)</th><th>Connexion</th></tr></thead><tbody>` +
         atcs.map((a, k) => {
             const r = reste(a), apres = r == null ? null : r - a.ca, att = a.objectif ? Math.round(((+a.ca_actuel || 0) + a.ca) / a.objectif * 100) : null;
-            return `<tr class="click" data-atc="${esc(a.nom)}"><td><span class="rk ${k < 3 && a.ca > 0 ? 'g' : ''}">${k + 1}</span></td><td><b>${esc(a.nom)}</b>${a.prenom ? `<div class="muted" style="font-size:12px">${esc(a.prenom)}</div>` : ''}</td><td class="r num">${a.n}</td>
+            return `<tr><td><span class="rk ${k < 3 && a.ca > 0 ? 'g' : ''}">${k + 1}</span></td><td><b>${esc(a.nom)}</b>${a.prenom ? `<div class="muted" style="font-size:12px">${esc(a.prenom)}</div>` : ''}</td><td class="r num">${a.n}</td>
         <td><div class="mini"><div class="t"><i style="width:${pct(a.appel, a.n)}%"></i></div><span>${pct(a.appel, a.n)} %</span></div></td>
         <td class="r num">${a.mail}</td><td class="r num">${a.presentation}</td><td class="r num"><b>${a.commande}</b></td><td class="r num"><b>${euro(a.ca, 0)}</b></td>
         <td class="r num">${a.ca_actuel == null ? '—' : euro(a.ca_actuel, 0)}</td><td class="r num">${a.objectif == null ? '—' : euro(a.objectif, 0)}</td>
         <td class="r num">${apres == null ? '—' : apres <= 0 ? `<span class="neg">atteint (+${euro(-apres, 0)})</span>` : `<b>${euro(apres, 0)}</b>`}</td>
         <td>${att == null ? '<span class="muted">—</span>' : `<div class="mini"><div class="t"><i style="width:${Math.min(100, att)}%"></i></div><span>${att} %</span></div>`}</td>
         <td class="muted" style="font-size:12px">${a.derniere_connexion ? heure(a.derniere_connexion) : '<span class="chip warn">jamais</span>'}</td></tr>`; }).join('') + '</tbody>';
-    document.querySelectorAll('#atcs tr[data-atc]').forEach(tr => tr.onclick = () => { S.fAtc = tr.dataset.atc; $('#fAtc').value = S.fAtc; rendreDetail(); vue('detail'); });
+const ouvert = $('#board details')?.open;
+    $('#board').innerHTML = S.fAtc ? boardResAtc(iap.filter(i => i.atc === S.fAtc), { nom: S.fAtc, role: S.moi.role }) : boardResDirection(iap, S.data.atc, S.moi.role, tableau);
+    if (ouvert && $('#board details')) $('#board details').open = true;
+    $('#blocJournal').classList.toggle('hidden', !!S.fAtc);
 
     $('#journal').innerHTML = S.data.journal.length ? S.data.journal.map(j => {
         let txt = '';
@@ -98,6 +96,8 @@ function rendreBoard() {
             txt = `<b>${esc(j.par)}</b> · ${esc(j.raison || '')} : ${esc(parts.join(', '))}`;
         } else if (j.action === 'import') txt = `<b>${esc(j.par)}</b> a importé le listing (${j.detail?.lignes} IAP)`;
         else if (j.action === 'objectif') txt = `<b>${esc(j.par)}</b> a mis à jour l’objectif de ${esc(j.detail?.nom || '')}`;
+        else if (j.action === 'pro_import') txt = `<b>${esc(j.par)}</b> a importé le fichier Double Trade (${j.detail?.lignes} chantiers)`;
+        else if (j.action.startsWith('pro')) txt = `<b>${esc(j.par)}</b> a mis à jour un chantier professionnel`;
         else txt = `<b>${esc(j.par)}</b> · code ${esc(j.detail?.nom || '')} : ${esc(j.detail?.action || '')}`;
         return `<div><time>${heure(j.at)}</time><span>${txt}</span></div>`;
     }).join('') : '<div class="muted">Aucune activité pour le moment.</div>';
@@ -106,7 +106,7 @@ function rendreBoard() {
 // ─── Détail ───
 function filtrees() {
     return S.data.iap.filter(i => (!S.fAtc || i.atc === S.fAtc)
-        && (!S.fEtat || (S.fEtat === 'zero' ? !i.suivi?.appel : !!i.suivi?.[S.fEtat]))
+        && (!S.fEtat || (S.fEtat === 'zero' ? etatRes(i) === 'neuf' : S.fEtat === 'relance' ? ['contact', 'presente'].includes(etatRes(i)) : !!i.suivi?.[S.fEtat]))
         && (!S.fQ || [i.raison, i.ville, i.cp, i.atc, i.contact_nom, i.numero].join(' ').toLowerCase().includes(S.fQ)));
 }
 function rendreDetail() {
@@ -125,7 +125,7 @@ $('#detail').addEventListener('click', e => {
     const b = e.target.closest('[data-fil]'); if (!b) return; const i = S.data.iap.find(x => x.id === +b.dataset.fil); i.messages ||= [];
     Fil.ouvrir({ titre: i.raison, sous: `Résidentiel · ${i.atc}`, msgs: i.messages, cible: { iap: i.id }, moi: S.moi, change: rendreDetail });
 });
-$('#fAtc').onchange = e => { S.fAtc = e.target.value; rendreDetail(); };
+$('#fAtc').onchange = e => choisirAtc(e.target.value);
 $('#fEtat').onchange = e => { S.fEtat = e.target.value; rendreDetail(); };
 $('#fQ').oninput = e => { S.fQ = e.target.value.trim().toLowerCase(); rendreDetail(); };
 

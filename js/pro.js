@@ -16,7 +16,7 @@ const court = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const decale = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv-SE'); };
 const telHref = t => 'tel:' + String(t || '').replace(/[^\d+]/g, '');
-const estAtc = () => P.moi.role === 'atc', lecture = () => P.moi.role === 'adv';
+const estAtc = () => P.moi.role === 'atc', lecture = () => P.moi.role === 'adv' || !!P.moi.apercu;
 const adr = s => adresseTexte(s.adresse, [s.cp, s.ville].filter(Boolean).join(' '));
 const nomCh = c => c.projet || c.moa || 'Chantier du ' + jour(c.date_dt);
 const puce = e => `<span class="et" style="--c:${ETATS[e][1]}">${ETATS[e][0]}</span>`;
@@ -29,10 +29,10 @@ async function demarrer(code) {
     try { P.moi = await API.connexion(code); }
     catch (e) { API.deconnexion(); $('#login').classList.remove('hidden'); if (code) $('#loginErr').textContent = e.message; return; }
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
-    $('#qui').textContent = P.moi.nom;
-    $('#lienRes').href = estAtc() ? 'atc.html?u=res' : 'suivi.html';
+    P.vrai = P.moi; $('#qui').textContent = P.moi.nom; if (P.vrai.role !== 'direction') Apercu.sortir();
     if (!estAtc()) { P.filtre = 'tous'; }
     await charger(); vue('Board');
+    Photos.charger().then(ok => { if (ok) { rendre(); if (P.vrai.role === 'direction') Apercu.dessiner(P.brut.atc, Apercu.change); } });
     setInterval(() => { if (!document.hidden && !P.ouvert && !document.activeElement?.matches('input, textarea, select')) charger(true); }, 300000);
 }
 $('#loginForm').onsubmit = e => { e.preventDefault(); demarrer($('#code').value); };
@@ -41,12 +41,19 @@ $('#refresh').onclick = async () => { await charger(); toast('À jour ✓'); };
 
 async function charger(silencieux) {
     try {
-        const d = await API.pro.donnees();
+        P.brut = await API.pro.donnees(); construire(); rendre();
+    } catch (e) { if (!silencieux) toast(e.message, true); }
+}
+// Prépare les données affichées ; en aperçu, seulement celles de l'ATC choisi
+function construire() {
+    const d = P.brut, nom = Apercu.nom(), a = P.vrai.role === 'direction' && d.atc.find(x => x.nom === nom);
+    P.moi = a ? { ...a, role: 'atc', apercu: true } : P.vrai;
+    if (a) { d.chantiers = d.chantiers.filter(c => c.atc === nom); const s = new Set(d.chantiers.map(c => c.societe_id)); d.societes = d.societes.filter(x => s.has(x.id)); d.messages = d.messages.filter(m => m.atc === nom); const ids = new Set(d.chantiers.map(c => c.id)); d.actions = d.actions.filter(x => ids.has(x.chantier_id)); }
+    $('#lienRes').href = estAtc() ? 'atc.html?u=res' : 'suivi.html';
+    if (P.vrai.role === 'direction') Apercu.dessiner(d.atc, async () => { fermer(); P.fAtc = ''; P.sel.clear(); rendreTour(); P.filtre = 'tous'; P.vue = 'Board'; await charger(); vue('Board'); scrollTo(0, 0); });
         P.soc = new Map(d.societes.map(s => [s.id, { ...s, ch: [] }])); P.msg = d.messages; P.atc = d.atc; P.attr = d.attributions;
         const act = {}; d.actions.forEach(a => (act[a.chantier_id] ||= []).push(a));
-        P.ch = d.chantiers.map(c => { c.act = act[c.id] || []; c.s = P.soc.get(c.societe_id); c.s.ch.push(c); return calc(c); });
-        rendre();
-    } catch (e) { if (!silencieux) toast(e.message, true); }
+    P.ch = d.chantiers.map(c => { c.act = act[c.id] || []; c.s = P.soc.get(c.societe_id); c.s.ch.push(c); return calc(c); });
 }
 function calc(c) {
     const a = t => c.act.some(x => t.includes(x.type));
@@ -69,6 +76,7 @@ function rendre() {
     const seul = ['Messages', 'Import'].includes(P.vue), a = P.atc.find(x => x.nom === P.fAtc);
     $('#titre').textContent = seul ? { Messages: 'Messages', Import: 'Import & attributions' }[P.vue] : estAtc() ? `Bonjour ${P.moi.prenom || P.moi.nom} 👋` : P.fAtc ? (P.fAtc === '?' ? 'À attribuer' : [a?.prenom, P.fAtc].filter(Boolean).join(' ')) : 'Toute l’équipe';
     $('#quiBloc').classList.toggle('hidden', estAtc() || seul); $('#retour').classList.toggle('hidden', estAtc() || seul || !P.fAtc);
+    const qui = seul ? '' : estAtc() ? P.moi.nom : P.fAtc; $('#photo').innerHTML = qui && qui !== '?' ? avatar(qui, 'grand') : '';
     entete(seul);
     document.querySelectorAll('.sel-atc').forEach(s => { s.innerHTML = `<option value="">Tous les commerciaux</option>` + [...new Set([...P.atc.map(x => x.nom), ...P.ch.map(c => c.atc || '')])].sort().map(a => `<option value="${esc(a || '?')}" ${P.fAtc === (a || '?') ? 'selected' : ''}>${esc(a || 'À attribuer')}</option>`).join(''); });
     ({ Board: rendreBoard, Liste: rendreListe, Carte: rendreCarte, Messages: rendreMessages, Import: rendreImport })[P.vue]();
@@ -290,7 +298,7 @@ function rendreMessages() {
     const fils = new Map();
     P.msg.forEach(m => { const k = m.iap_id ? 'i' + m.iap_id : 's' + m.societe_id + '|' + m.atc; (fils.get(k) || fils.set(k, []).get(k)).push(m); });
     const l = [...fils.values()].sort((a, b) => (Fil.compter(b, P.moi.role) > 0) - (Fil.compter(a, P.moi.role) > 0) || b.at(-1).created_at.localeCompare(a.at(-1).created_at));
-    $('#threads').innerHTML = l.length ? l.map(f => { const m = f.at(-1), n = Fil.compter(f, P.moi.role), i = P.msg.indexOf(m); return `<button class="card thread" data-m="${i}"><span style="min-width:0"><b>${esc(m.raison || P.soc.get(m.societe_id)?.nom || '')}</b> <span class="chip">${m.iap_id ? 'Résidentiel' : 'Professionnel'}</span>${estAtc() ? '' : ` <span class="muted">${esc(m.atc || '')}</span>`}<div class="d"><b>${esc(m.auteur)}</b> : ${esc(m.texte)}</div></span><span class="muted" style="font-size:12px;text-align:right">${Fil.quand(m.created_at)}<br>${n ? `<span class="nb">${n}</span>` : ''}</span></button>`; }).join('')
+    $('#threads').innerHTML = l.length ? l.map(f => { const m = f.at(-1), n = Fil.compter(f, P.moi.role), i = P.msg.indexOf(m); return `<button class="card thread" data-m="${i}"><span style="min-width:0;display:flex;gap:12px;align-items:center">${avatar(m.atc)}<span style="min-width:0"><b>${esc(m.raison || P.soc.get(m.societe_id)?.nom || '')}</b> <span class="chip">${m.iap_id ? 'Résidentiel' : 'Professionnel'}</span>${estAtc() ? '' : ` <span class="muted">${esc(m.atc || '')}</span>`}<div class="d"><b>${esc(m.auteur)}</b> : ${esc(m.texte)}</div></span></span><span class="muted" style="font-size:12px;text-align:right">${Fil.quand(m.created_at)}<br>${n ? `<span class="nb">${n}</span>` : ''}</span></button>`; }).join('')
         : '<div class="card empty">Aucun message. Écrivez depuis la fiche d’une société : l’ATC et la direction voient le même fil.</div>';
 }
 $('#threads').onclick = e => {

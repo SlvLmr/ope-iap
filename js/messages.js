@@ -1,6 +1,10 @@
 /* ============================================================
    Messages ATC ↔ direction : même fil côté résidentiel (IAP) et professionnel (sociétés)
    ============================================================ */
+// Photo d'un ATC (reprise de PICARD-ATC), sinon ses initiales
+const Photos = { liste: {}, async charger() { try { this.liste = await API.photos(); } catch (e) { /* initiales */ } return Object.keys(this.liste).length > 0; } };
+const avatar = (nom, cl = '') => { const p = Photos.liste[nom]; return /^data:image\//.test(p || '') ? `<img class="av ${cl}" src="${esc(p)}" alt="">` : `<i class="av ${cl}">${esc((nom === '?' ? '?' : nom || '').slice(0, 2).toUpperCase())}</i>`; };
+
 const Fil = (() => {
     const quand = ts => new Date(ts).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const cote = role => role === 'atc' ? 'atc' : 'dir';
@@ -11,10 +15,10 @@ const Fil = (() => {
     function html(msgs, opts) {
         const liste = msgs.length ? msgs.map(m => {
             const ch = opts.chantiers?.find(c => c.id === m.chantier_id);
-            return `<div class="msg ${cote(m.role) === cote(opts.moi.role) ? 'moi' : ''}"><div class="qui"><b>${esc(m.auteur)}</b> · ${quand(m.created_at)}</div>
+            return `<div class="msg ${cote(m.role) === cote(opts.moi.role) ? 'moi' : ''}"><div class="qui">${avatar(m.auteur, 'mini')}<b>${esc(m.auteur)}</b> · ${quand(m.created_at)}</div>
             ${ch ? `<div class="sur">🏗 ${esc(ch.nom)}</div>` : ''}<div class="tx">${esc(m.texte)}</div></div>`;
         }).join('') : '<div class="muted" style="font-size:13px">Aucun message pour le moment.</div>';
-        if (opts.moi.role === 'adv') return `<div class="fil">${liste}</div>`;
+        if (opts.moi.role === 'adv' || opts.moi.apercu) return `<div class="fil">${liste}</div>`;
         return `<div class="fil">${liste}</div>
         <form class="ecrire">
             <textarea class="input" name="texte" maxlength="4000" placeholder="${opts.moi.role === 'atc' ? 'Une note pour toi et la direction…' : 'Votre message à l’ATC…'}" required></textarea>
@@ -42,7 +46,7 @@ const Fil = (() => {
         };
     }
     async function lire(msgs, cible, moi) {
-        if (!compter(msgs, moi.role)) return false;
+        if (moi.apercu || !compter(msgs, moi.role)) return false;
         try { await API.messagesLus(cible); const t = new Date().toISOString(); msgs.forEach(m => { m[moi.role === 'atc' ? 'lu_atc' : 'lu_dir'] ||= t; }); return true; } catch (e) { return false; }
     }
 

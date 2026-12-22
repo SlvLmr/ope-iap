@@ -285,3 +285,20 @@ revoke all on function public.boost_pro_droit(public.boost_acces, int), public.b
 grant execute on function public.boost_pro_donnees(text), public.boost_pro_action(text, int, text, date), public.boost_pro_action_suppr(text, int), public.boost_pro_maj(text, int, jsonb),
   public.boost_pro_societe_maj(text, int, jsonb), public.boost_message(text, int, int, int, text, text, date), public.boost_messages_lus(text, int, int, text),
   public.boost_pro_attribuer(text, text, text), public.boost_pro_import(text, jsonb), public.boost_pro_cles(text) to anon, authenticated;
+
+-- ─── Photos des ATC : lues dans PICARD-ATC (tables commerciaux et photos), jamais modifiées ───
+-- Correspondance sur le nom ET le prénom (deux Videau). Un ATC ne reçoit que la sienne.
+create or replace function public.boost_photos(p_code text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare a public.boost_acces;
+begin
+  a := public.boost_qui(p_code);
+  return coalesce((select jsonb_object_agg(x.nom, x.image) from (
+    select distinct on (b.nom) b.nom, p.image
+    from public.boost_acces b
+    join public.commerciaux c on upper(c.nom) = upper(b.nom) and (b.prenom is null or lower(c.prenom) = lower(b.prenom))
+    join public.photos p on p.commercial_id = c.id
+    where b.role = 'atc' and not b.retire and (a.role <> 'atc' or b.nom = a.nom)
+    order by b.nom, c.actif desc) x), '{}'::jsonb);
+end $$;
+grant execute on function public.boost_photos(text) to anon, authenticated;
