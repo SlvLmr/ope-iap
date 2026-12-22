@@ -3,10 +3,10 @@
    ============================================================ */
 const DEBUT = '2025-01-01'; // liste de travail à partir de cette date ; avant = historique consultable
 const $ = s => document.querySelector(s);
-const P = { moi: null, ch: [], soc: new Map(), msg: [], atc: [], attr: [], vue: '', filtre: 'neuf', q: '', fAtc: '', per: 'tout', pas: 's', max: 50, sel: new Set(), masques: new Set(), ouvert: null };
+const P = { moi: null, ch: [], soc: new Map(), msg: [], atc: [], attr: [], vue: '', filtre: 'neuf', q: '', fAtc: '', per: 'tout', pas: 's', max: 50, sel: new Set(), masques: new Set(), ouvert: null, histo: false };
 const TYPES = [['appel', 'Appel', '📞'], ['mail', 'Mail', '✉️'], ['rencontre', 'Rencontre', '🤝'], ['presentation', 'Présent.', '📋'], ['devis', 'Devis', '🧾']];
 const NOM_TYPE = { appel: 'Appel', mail: 'Mail', rencontre: 'Rencontre', presentation: 'Présentation', devis: 'Devis' };
-const ETATS = { neuf: ['Pas encore contacté', '#e5484d'], contact: ['Contacté', '#f0a020'], rencontre: ['Rencontré / présenté', '#3b6cf6'], devis: ['Devis en cours', '#7a5af8'], gagne: ['Gagné', '#12a150'], perdu: ['Perdu / sans suite', '#8a90a6'] };
+const ETATS = { neuf: ['Pas encore contacté', '#e34948'], contact: ['Contacté', '#eda100'], rencontre: ['Rencontré / présenté', '#2a78d6'], devis: ['Devis en cours', '#4a3aa7'], gagne: ['Gagné', '#008300'], perdu: ['Perdu / sans suite', '#8a90a6'] };
 const RANG = ['perdu', 'neuf', 'contact', 'rencontre', 'devis', 'gagne'];
 const ETAT_FICHIER = { 2: 'Intérêt pour le produit', 3: 'N’est pas intéressé', 4: 'À relancer', 5: 'Devis ou commande en cours' };
 const MOTIFS = ['Prix', 'Concurrent en place', 'Délai', 'Produit non adapté', 'Fabrique lui-même', 'Chantier annulé', 'Arrivé trop tard', 'Autre'];
@@ -32,7 +32,7 @@ async function demarrer(code) {
     $('#qui').textContent = P.moi.nom;
     $('#lienRes').href = estAtc() ? 'atc.html?u=res' : 'suivi.html';
     if (!estAtc()) { P.filtre = 'tous'; document.querySelectorAll('.sel-atc').forEach(x => x.classList.remove('hidden')); }
-    await charger(); vue(estAtc() ? 'Liste' : 'Board');
+    await charger(); vue('Board');
     setInterval(() => { if (!document.hidden && !P.ouvert && !document.activeElement?.matches('input, textarea, select')) charger(true); }, 300000);
 }
 $('#loginForm').onsubmit = e => { e.preventDefault(); demarrer($('#code').value); };
@@ -58,8 +58,8 @@ const msgSoc = (soc, atc) => P.msg.filter(m => m.societe_id === soc && m.atc ===
 const nonLus = () => Fil.compter(P.msg, P.moi.role);
 
 // ─── Vues ───
-const VUES = () => estAtc() ? [['Liste', 'Mes chantiers'], ['Carte', 'Carte'], ['Messages', 'Messages']]
-    : [['Board', 'Report'], ['Liste', 'Chantiers'], ['Carte', 'Carte'], ['Messages', 'Messages'], ...(P.moi.role === 'direction' ? [['Import', 'Import & attributions']] : [])];
+const VUES = () => estAtc() ? [['Board', '📊 Tableau de bord'], ['Liste', '🏗️ Mes chantiers'], ['Carte', '🗺️ Carte'], ['Messages', '💬 Messages']]
+    : [['Board', '📊 Tableau de bord'], ['Liste', '🏗️ Chantiers'], ['Carte', '🗺️ Carte'], ['Messages', '💬 Messages'], ...(P.moi.role === 'direction' ? [['Import', '⬆️ Import & attributions']] : [])];
 function vue(v) { P.vue = v; ['Board', 'Liste', 'Carte', 'Messages', 'Import'].forEach(k => $('#v' + k).classList.toggle('hidden', k !== v)); rendre(); }
 function rendre() {
     if (!P.vue) return;
@@ -68,7 +68,7 @@ function rendre() {
     const act = P.ch.filter(c => c.actif);
     $('#titre').textContent = estAtc() ? `Bonjour ${P.moi.prenom || P.moi.nom} 👋` : 'Marché professionnel';
     $('#sous').textContent = `${act.length} chantiers depuis 2025 chez ${new Set(act.map(c => c.societe_id)).size} sociétés · source Double Trade`;
-    document.querySelectorAll('.sel-atc').forEach(s => { s.innerHTML = `<option value="">Tous les commerciaux</option>` + [...new Set(P.ch.map(c => c.atc || ''))].sort().map(a => `<option value="${esc(a || '?')}" ${P.fAtc === (a || '?') ? 'selected' : ''}>${esc(a || 'À attribuer')}</option>`).join(''); });
+    document.querySelectorAll('.sel-atc').forEach(s => { s.innerHTML = `<option value="">Tous les commerciaux</option>` + [...new Set([...P.atc.map(x => x.nom), ...P.ch.map(c => c.atc || '')])].sort().map(a => `<option value="${esc(a || '?')}" ${P.fAtc === (a || '?') ? 'selected' : ''}>${esc(a || 'À attribuer')}</option>`).join(''); });
     ({ Board: rendreBoard, Liste: rendreListe, Carte: rendreCarte, Messages: rendreMessages, Import: rendreImport })[P.vue]();
 }
 $('#vues').onclick = e => { const b = e.target.closest('[data-v]'); if (b) vue(b.dataset.v); };
@@ -78,26 +78,18 @@ const parAtc = l => P.fAtc ? l.filter(c => (c.atc || '?') === P.fAtc) : l;
 // ─── Liste des chantiers ───
 const enCours = c => c.actif && !c.issue;
 const FILTRES = [
-    ['neuf', 'À contacter', c => enCours(c) && c.etat === 'neuf'],
-    ['rappel', 'À relancer', c => enCours(c) && c.rappel && c.rappel <= auj()],
-    ['cours', 'En cours', c => enCours(c) && c.etat !== 'neuf'],
-    ['devis', 'Devis', c => enCours(c) && c.etat === 'devis'],
-    ['gagne', 'Gagnés', c => c.issue === 'gagne'],
-    ['perdu', 'Perdus / sans suite', c => c.issue && c.issue !== 'gagne'],
-    ['nouveau', 'Nouveaux (30 j)', c => c.actif && c.date_dt >= decale(auj(), -30)],
+    ['neuf', '🔴 À contacter', c => enCours(c) && c.etat === 'neuf'],
+    ['rappel', '⏰ À relancer', c => enCours(c) && c.rappel && c.rappel <= auj()],
+    ['cours', '🤝 En cours', c => enCours(c) && c.etat !== 'neuf'],
+    ['devis', '🧾 Devis', c => enCours(c) && c.etat === 'devis'],
+    ['gagne', '🏆 Gagnés', c => c.issue === 'gagne'],
+    ['perdu', '✖️ Perdus / sans suite', c => c.issue && c.issue !== 'gagne'],
+    ['nouveau', '✨ Nouveaux (30 j)', c => c.actif && c.date_dt >= decale(auj(), -30)],
     ['tous', 'Tous', c => c.actif],
-    ['histo', 'Historique', c => !c.actif],
+    ['histo', '🗂 Historique', c => !c.actif],
 ];
 function rendreListe() {
-    const l = parAtc(P.ch), a = l.filter(c => c.actif), n = a.length, co = a.filter(c => c.act.length).length;
-    const g = a.filter(c => c.issue === 'gagne'), pe = a.filter(c => c.issue === 'perdu').length;
-    $('#kpis').innerHTML = kpis([
-        ['Contactés', co, `sur ${n} chantiers`, pct(co, n)],
-        ['Rencontrés', a.filter(c => c.act.some(x => x.type === 'rencontre')).length, 'au moins une rencontre'],
-        ['Devis en cours', a.filter(c => c.etat === 'devis').length, 'en attente de réponse'],
-        ['Gagnés', g.length, euro(g.reduce((t, c) => t + (+c.montant || 0), 0), 0) + ' HT'],
-        ['Taux de réussite', g.length + pe ? pct(g.length, g.length + pe) + ' %' : '—', 'gagnés sur gagnés + perdus'],
-    ]);
+    const l = parAtc(P.ch);
     $('#filtres').innerHTML = FILTRES.map(([k, nom, f]) => `<button class="tab ${P.filtre === k ? 'on' : ''}" data-f="${k}">${nom} <b>${l.filter(f).length}</b></button>`).join('');
     const f = FILTRES.find(x => x[0] === P.filtre)[2], due = c => c.rappel && c.rappel <= auj() && !c.issue ? 0 : 1;
     const rows = l.filter(f).filter(c => !P.q || [c.s.nom, c.s.ville, c.s.cp, c.s.contact, c.projet, c.moa].join(' ').toLowerCase().includes(P.q))
@@ -106,7 +98,6 @@ function rendreListe() {
         + (rows.length > P.max ? `<button class="btn" id="plus" style="justify-self:center">Afficher la suite (${rows.length - P.max})</button>` : '');
     if ($('#plus')) $('#plus').onclick = () => { P.max += 100; rendreListe(); };
 }
-const kpis = l => l.map(([t, v, s, p]) => `<div class="card kpi"><div class="l">${t}</div><div class="v num">${v}</div><div class="s">${s}</div>${p == null ? '' : `<div class="bar"><i style="width:${p}%"></i></div>`}</div>`).join('');
 function etapes(c) {
     return TYPES.map(([k, n, i]) => { const x = c.act.filter(a => a.type === k), d = x.at(-1); return `<button class="stp ${d ? 'on' : ''}" data-step="${k}" ${lecture() ? 'disabled' : ''} title="${d ? `${x.length} × ${NOM_TYPE[k]}, dernier le ${jour(d.date)}` : 'Enregistrer : ' + NOM_TYPE[k]}"><span class="i">${i}</span><span class="n">${n}</span><span class="d">${d ? court(d.date) + (x.length > 1 ? ` ×${x.length}` : '') : ''}</span></button>`; }).join('');
 }
@@ -249,12 +240,16 @@ $('#sheet').addEventListener('change', async e => {
 let map, couche;
 // Cadre sur le cœur du secteur : les 5 % de points les plus excentrés ne forcent pas le dézoom
 const coeur = b => { if (b.length < 20) return b; const q = (i, p) => b.map(x => x[i]).sort((x, y) => x - y)[Math.round((b.length - 1) * p)]; return [[q(0, .05), q(1, .05)], [q(0, .95), q(1, .95)]]; };
+// Historique sans action saisie : on montre l'état inscrit dans le fichier
+const etatCarte = c => !c.actif && c.etat === 'neuf' ? { 2: 'contact', 3: 'perdu', 4: 'contact', 5: 'devis' }[c.etat_fichier] || 'neuf' : c.etat;
 async function rendreCarte() {
-    const l = parAtc(P.ch.filter(c => c.actif)), par = new Map();
-    l.forEach(c => { const e = par.get(c.societe_id) || { s: c.s, ch: [], etat: 'perdu' }; e.ch.push(c); if (RANG.indexOf(c.etat) > RANG.indexOf(e.etat)) e.etat = c.etat; par.set(c.societe_id, e); });
+    const tous = parAtc(P.ch), l = tous.filter(c => c.actif || P.histo), par = new Map(), nb = tous.filter(c => c.actif).length, nh = tous.length - nb;
+    $('#cHisto').checked = P.histo; $('#cHistoN').textContent = nh;
+    $('#carteInfo').classList.toggle('hidden', P.histo || nb >= 10 || !nh); $('#carteInfo').textContent = `Seulement ${nb} chantier${nb > 1 ? 's' : ''} depuis 2025 pour cette sélection dans le fichier Double Trade. Cochez « Afficher l’historique » pour voir les ${nh} plus anciens.`;
+    l.forEach(c => { const e = par.get(c.societe_id) || { s: c.s, ch: [], etat: 'perdu' }; e.ch.push(c); const x = etatCarte(c); if (RANG.indexOf(x) > RANG.indexOf(e.etat)) e.etat = x; par.set(c.societe_id, e); });
     const pts = [...par.values()], ok = pts.filter(e => e.s.lat != null);
-    $('#legende').innerHTML = Object.entries(ETATS).map(([k, [n, c]]) => `<button class="tab ${P.masques.has(k) ? '' : 'on'}" data-e="${k}" style="--c:${c}" aria-pressed="${!P.masques.has(k)}">${n} <b>${pts.filter(e => e.etat === k).length}</b></button>`).join('');
-    $('#carteNote').textContent = `Un point par société, placé sur sa commune. Survolez pour voir les infos, cliquez pour ouvrir la fiche.${pts.length > ok.length ? ` ${pts.length - ok.length} société(s) sans commune reconnue ne sont pas affichées.` : ''}`;
+    $('#legende').innerHTML = Object.entries(ETATS).map(([k, [n, c]]) => `<button class="tab ${k} ${P.masques.has(k) ? '' : 'on'}" data-e="${k}" style="--c:${c}" aria-pressed="${!P.masques.has(k)}">${n} <b>${pts.filter(e => e.etat === k).length}</b></button>`).join('');
+    $('#carteNote').textContent = `Un point par société, placé sur sa commune : cercle vide = pas encore contactée, point plein = contactée.${P.histo ? ' Avant 2025, l’état vient du fichier.' : ''} Survolez pour voir les infos, cliquez pour ouvrir la fiche.${pts.length > ok.length ? ` ${pts.length - ok.length} société(s) sans commune reconnue ne sont pas affichées.` : ''}`;
     try { await charger1('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'); } catch (e) { return toast(e.message, true); }
     if (P.vue !== 'Carte') return;
     const neuve = !map;
@@ -269,14 +264,15 @@ async function rendreCarte() {
         const s = e.s, k = s.lat + ',' + s.lng, i = pris[k] = (pris[k] ?? -1) + 1, r = .006 * Math.sqrt(i), t = i * 2.4, pos = [+s.lat + r * Math.sin(t), +s.lng + 1.4 * r * Math.cos(t)];
         const der = e.ch.flatMap(c => c.act).sort((a, b) => b.date.localeCompare(a.date))[0];
         const info = `<div class="bulle"><b>${esc(s.nom)}</b><br>${puce(e.etat)}<br>${esc([s.cp, s.ville].filter(Boolean).join(' '))}${s.contact ? '<br>👤 ' + esc(s.contact) : ''}${s.tel ? '<br>📞 ' + esc(s.tel) : ''}<br>${e.ch.length} chantier${e.ch.length > 1 ? 's' : ''} : ${esc(nomCh(e.ch[0]).slice(0, 90))}<br><span class="muted">${der ? `Dernière action : ${NOM_TYPE[der.type].toLowerCase()} le ${jour(der.date)}` : 'Aucune action'}${estAtc() ? '' : ' · ' + esc(e.ch[0].atc || 'À attribuer')}</span></div>`;
-        const m = L.circleMarker(pos, { radius: 7, color: '#fff', weight: 1.5, fillColor: ETATS[e.etat][1], fillOpacity: .95 }).addTo(couche);
+        const m = L.circleMarker(pos, { ...(e.etat === 'neuf' ? { radius: 6, color: ETATS.neuf[1], weight: 3, fillColor: '#fff' } : { radius: 8, color: '#fff', weight: 2, fillColor: ETATS[e.etat][1] }), fillOpacity: 1 }).addTo(couche);
         if (matchMedia('(hover: hover)').matches) { m.bindTooltip(info, { direction: 'top', opacity: 1 }); m.on('click', () => fiche(s.id, e.ch[0].id)); }
         else m.bindPopup(`${info}<button class="btn sm primary" data-fiche="${s.id}">Ouvrir la fiche</button> <a class="btn sm" href="${itineraire(adr(s))}" target="_blank" rel="noopener">🧭 Y aller</a>`);
         if (s.lat > 40) bornes.push(pos);
     });
-    const cle = P.fAtc; if ((neuve || map._cle !== cle) && bornes.length) { map.fitBounds(coeur(bornes), { padding: [30, 30], maxZoom: 10, animate: false }); map._cle = cle; }
+    const cle = P.fAtc + P.histo; if ((neuve || map._cle !== cle) && bornes.length) { map.fitBounds(coeur(bornes), { padding: [30, 30], maxZoom: 10, animate: false }); map._cle = cle; }
 }
 $('#carte').addEventListener('click', e => { const b = e.target.closest('[data-fiche]'); if (b) fiche(+b.dataset.fiche); });
+$('#cHisto').onchange = e => { P.histo = e.target.checked; rendreCarte(); };
 $('#legende').onclick = e => { const b = e.target.closest('[data-e]'); if (b) { P.masques.has(b.dataset.e) ? P.masques.delete(b.dataset.e) : P.masques.add(b.dataset.e); rendreCarte(); } };
 
 // ─── Messages ───
@@ -303,23 +299,7 @@ function stats(l) {
 }
 const perimetre = () => P.ch.filter(c => c.actif).filter(PERIODES.find(x => x[0] === P.per)[2]);
 const parCommercial = l => [...new Set(l.map(c => c.atc || ''))].map(a => ({ nom: a || 'À attribuer', cle: a || '?', ...stats(l.filter(c => (c.atc || '') === a)) })).sort((a, b) => b.gagnes - a.gagnes || pct(b.contactes, b.n) - pct(a.contactes, a.n) || b.n - a.n);
-function rendreBoard() {
-    const l = perimetre(), t = stats(l);
-    $('#periodes').innerHTML = PERIODES.map(([k, n]) => `<button class="tab ${P.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('');
-    $('#kpisDir').innerHTML = kpis([['Chantiers reçus', t.n, `${new Set(l.map(c => c.societe_id)).size} sociétés`], ['Taux de contact', pct(t.contactes, t.n) + ' %', `${t.contactes} contactés`, pct(t.contactes, t.n)], ['Rencontrés', t.rencontre, `${pct(t.rencontre, t.contactes)} % des contactés`],
-        ['Devis remis', t.devis, `${l.filter(c => c.etat === 'devis').length} en attente`], ['Gagnés', t.gagnes, euro(t.montant, 0) + ' HT'], ['Taux de réussite', t.reussite == null ? '—' : t.reussite + ' %', `${t.gagnes} gagnés, ${t.perdus} perdus`]]);
-    $('#funnel').innerHTML = ['neuf', 'contact', 'rencontre', 'devis', 'gagne', 'perdu'].map(k => { const v = l.filter(c => c.etat === k).length; return `<div class="f" style="--c:${ETATS[k][1]}"><span>${ETATS[k][0]}</span><div class="t"><i style="width:${v ? Math.max(1.5, v / (t.n || 1) * 100) : 0}%"></i></div><span class="v num">${v}</span></div>`; }).join('');
-    // Évolution : 8 dernières semaines (lundi) ou 8 derniers mois
-    const cle = d => { if (P.pas === 'm') return d.slice(0, 7); const x = new Date(d + 'T12:00'); return decale(d, -((x.getDay() + 6) % 7)); };
-    const cles = []; let d = auj(); for (let i = 0; i < 8; i++) { const k = cle(d); cles.push(k); d = decale(P.pas === 'm' ? k + '-01' : k, -1); }
-    const act = l.flatMap(c => c.act), iss = l.filter(c => c.issue === 'gagne' && c.issue_le);
-    $('#evol').innerHTML = `<thead><tr><th>${P.pas === 'm' ? 'Mois' : 'Semaine du'}</th>${TYPES.map(x => `<th class="r">${x[0] === 'devis' ? 'Devis' : NOM_TYPE[x[0]] + 's'}</th>`).join('')}<th class="r">Gagnés</th></tr></thead><tbody>` + cles.map(k => `<tr><td>${P.pas === 'm' ? new Date(k + '-15').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : jour(k)}</td>${TYPES.map(x => `<td class="r num">${act.filter(a => a.type === x[0] && cle(a.date) === k).length || '<span class="muted">0</span>'}</td>`).join('')}<td class="r num"><b>${iss.filter(c => cle(c.issue_le) === k).length}</b></td></tr>`).join('') + '</tbody>';
-    $('#atcs').innerHTML = `<thead><tr><th>Commercial</th><th class="r">Reçus</th><th class="r">Contactés</th><th class="r">Sans action</th><th class="r">Appelés</th><th class="r">Mails</th><th class="r">Rencontrés</th><th class="r">Présentés</th><th class="r">Devis</th><th class="r">Gagnés</th><th class="r">Perdus</th><th class="r">Réussite</th><th class="r">Montant HT</th><th class="r">Relances en retard</th><th>Dernière action</th></tr></thead><tbody>`
-        + parCommercial(l).map(a => `<tr class="click" data-atc="${esc(a.cle)}"><td><b>${esc(a.nom)}</b></td><td class="r num">${a.n}</td><td class="r num">${a.contactes} (${pct(a.contactes, a.n)} %)</td><td class="r num">${a.n - a.contactes}</td><td class="r num">${a.appel}</td><td class="r num">${a.mail}</td><td class="r num">${a.rencontre}</td><td class="r num">${a.presentation}</td><td class="r num">${a.devis}</td><td class="r num"><b>${a.gagnes}</b></td><td class="r num">${a.perdus}</td><td class="r num">${a.reussite == null ? '—' : a.reussite + ' %'}</td><td class="r num">${a.montant ? euro(a.montant, 0) : '—'}</td><td class="r num">${a.retard ? `<span class="rappel">${a.retard}</span>` : 0}</td><td>${a.der ? jour(a.der) : '<span class="muted">aucune</span>'}</td></tr>`).join('') + '</tbody>';
-}
 $('#periodes').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { P.per = b.dataset.per; rendreBoard(); } };
-$('#pas').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { P.pas = b.dataset.p; document.querySelectorAll('#pas .tab').forEach(x => x.classList.toggle('on', x === b)); rendreBoard(); } };
-$('#atcs').onclick = e => { const r = e.target.closest('[data-atc]'); if (r) { P.fAtc = r.dataset.atc; P.filtre = 'tous'; vue('Liste'); } };
 const XLS = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 $('#xReport').onclick = async () => {
     try {

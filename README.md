@@ -34,6 +34,7 @@ Toutes les pages sont utilisables sur téléphone (bon de commande compris : une
 ## Marché professionnel (`pro.html`)
 Mini CRM des chantiers attribués, source **Double Trade**. Après son code (`atc.html`), l’ATC choisit Résidentiel ou Professionnel ; la direction et l’ADV passent de l’un à l’autre dans la barre du haut.
 - **ATC** : ses chantiers depuis 2025 (le reste en historique, qu’il peut reprendre), actions datées et répétables (appel, mail, rencontre, présentation, devis), relance, issue (gagné avec montant, perdu avec motif, sans suite), coordonnées à compléter, itinéraire Google Maps / Waze, tournée à plusieurs étapes, carte.
+- **Tableaux de bord** (`js/pro-board.js`) : jauges, priorités, entonnoir, rythme des actions, zones ; côté direction, alertes « À retenir » (commerciaux sans action, relances en retard, devis sans réponse, régions sans chantier) et une ligne par commercial, cliquable.
 - **Direction** : report par commercial, évolution par semaine ou par mois, export Excel, carte de tous, messages, import et attributions. **ADV** : lecture seule.
 - **Taux de contact** = chantiers avec au moins une action ÷ reçus. **Taux de réussite** = gagnés ÷ (gagnés + perdus).
 - **Messages** (`js/messages.js`) : un fil par société ou par IAP, visible par l’ATC et la direction.

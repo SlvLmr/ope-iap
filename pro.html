@@ -40,17 +40,11 @@
         </div>
 
         <section id="vBoard" class="hidden">
-            <div class="tools"><div class="tabs" id="periodes"></div><div class="sp"></div><button class="btn sm" id="xReport">⬇ Export du report</button></div>
-            <div class="kpis" id="kpisDir"></div>
-            <div class="row2">
-                <div class="card"><div class="hd"><h3>Où en sont les chantiers</h3></div><div class="bd"><div class="funnel" id="funnel"></div></div></div>
-                <div class="card"><div class="hd"><h3>Actions des commerciaux</h3><div class="sp"></div><div class="tabs" id="pas"><button class="tab on" data-p="s">Semaine</button><button class="tab" data-p="m">Mois</button></div></div><div class="bd tbl"><table id="evol"></table></div></div>
-            </div>
-            <div class="card" style="margin-top:16px"><div class="hd"><h3>Report par commercial</h3><span class="muted" style="font-size:13px">Cliquez sur un nom pour voir ses chantiers</span></div><div class="bd tbl"><table id="atcs"></table></div></div>
+            <div class="tools"><div class="tabs" id="periodes"></div><div class="sp"></div><select class="input sel-atc hidden" aria-label="Commercial"></select><button class="btn sm" id="xReport">⬇ Export Excel</button></div>
+            <div id="board"></div>
         </section>
 
         <section id="vListe" class="hidden">
-            <div class="kpis" id="kpis"></div>
             <div class="tools">
                 <div class="tabs" id="filtres"></div>
                 <div class="sp"></div>
@@ -61,7 +55,8 @@
         </section>
 
         <section id="vCarte" class="hidden">
-            <div class="tools"><div class="legende" id="legende"></div><div class="sp"></div><select class="input sel-atc hidden" id="fAtc2" aria-label="Commercial"></select></div>
+            <div class="tools"><div class="legende" id="legende"></div><div class="sp"></div><label class="coch"><input type="checkbox" id="cHisto"> <span>Afficher l’historique (<span id="cHistoN"></span>)</span></label><select class="input sel-atc hidden" id="fAtc2" aria-label="Commercial"></select></div>
+            <p class="info hidden" id="carteInfo"></p>
             <div class="card"><div id="carte"></div></div>
             <p class="muted" id="carteNote" style="font-size:13px"></p>
         </section>
@@ -90,5 +85,6 @@
 <script src="js/messages.js"></script>
 <script src="js/pro-import.js"></script>
 <script src="js/pro.js"></script>
+<script src="js/pro-board.js"></script>
 </body>
 </html>
