@@ -31,7 +31,7 @@ async function demarrer(code) {
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
     $('#qui').textContent = P.moi.nom;
     $('#lienRes').href = estAtc() ? 'atc.html?u=res' : 'suivi.html';
-    if (!estAtc()) { P.filtre = 'tous'; document.querySelectorAll('.sel-atc').forEach(x => x.classList.remove('hidden')); }
+    if (!estAtc()) { P.filtre = 'tous'; }
     await charger(); vue('Board');
     setInterval(() => { if (!document.hidden && !P.ouvert && !document.activeElement?.matches('input, textarea, select')) charger(true); }, 300000);
 }
@@ -64,13 +64,20 @@ function vue(v) { P.vue = v; ['Board', 'Liste', 'Carte', 'Messages', 'Import'].f
 function rendre() {
     if (!P.vue) return;
     const n = nonLus();
-    $('#vues').innerHTML = VUES().map(([k, l]) => `<button class="tab ${P.vue === k ? 'on' : ''}" data-v="${k}">${l}${k === 'Messages' && n ? ` <span class="nb">${n}</span>` : ''}</button>`).join('');
-    const act = P.ch.filter(c => c.actif);
-    $('#titre').textContent = estAtc() ? `Bonjour ${P.moi.prenom || P.moi.nom} 👋` : 'Marché professionnel';
-    $('#sous').textContent = `${act.length} chantiers depuis 2025 chez ${new Set(act.map(c => c.societe_id)).size} sociétés · source Double Trade`;
+    $('#vues').innerHTML = VUES().map(([k, l]) => `<button class="${P.vue === k ? 'on' : ''}" ${P.vue === k ? 'aria-current="page"' : ''} data-v="${k}">${l}${k === 'Messages' && n ? ` <span class="nb">${n}</span>` : ''}</button>`).join('');
+    // En-tête : qui on regarde, puis l'étendue de ce qui est affiché
+    const seul = ['Messages', 'Import'].includes(P.vue), a = P.atc.find(x => x.nom === P.fAtc);
+    $('#titre').textContent = seul ? { Messages: 'Messages', Import: 'Import & attributions' }[P.vue] : estAtc() ? `Bonjour ${P.moi.prenom || P.moi.nom} 👋` : P.fAtc ? (P.fAtc === '?' ? 'À attribuer' : [a?.prenom, P.fAtc].filter(Boolean).join(' ')) : 'Toute l’équipe';
+    $('#quiBloc').classList.toggle('hidden', estAtc() || seul); $('#retour').classList.toggle('hidden', estAtc() || seul || !P.fAtc);
+    entete(seul);
     document.querySelectorAll('.sel-atc').forEach(s => { s.innerHTML = `<option value="">Tous les commerciaux</option>` + [...new Set([...P.atc.map(x => x.nom), ...P.ch.map(c => c.atc || '')])].sort().map(a => `<option value="${esc(a || '?')}" ${P.fAtc === (a || '?') ? 'selected' : ''}>${esc(a || 'À attribuer')}</option>`).join(''); });
     ({ Board: rendreBoard, Liste: rendreListe, Carte: rendreCarte, Messages: rendreMessages, Import: rendreImport })[P.vue]();
 }
+function entete(seul) {
+    const l = parAtc(P.vue === 'Board' ? perimetre() : P.ch.filter(c => c.actif)), per = P.vue === 'Board' ? (passe() ? (P.per.slice(1) || 'avant 2025') : PERIODES.find(x => x[0] === P.per)[1].toLowerCase()) : 'depuis 2025';
+    $('#sous').innerHTML = seul ? (P.vue === 'Import' ? 'Mise à jour du fichier Double Trade et répartition entre commerciaux' : 'Échanges entre les commerciaux et la direction') : `<b>${l.length.toLocaleString('fr-FR')}</b> chantier${l.length > 1 ? 's' : ''} · <b>${new Set(l.map(c => c.societe_id)).size.toLocaleString('fr-FR')}</b> sociétés · ${per}`;
+}
+$('#retour').onclick = () => { P.fAtc = ''; rendre(); };
 $('#vues').onclick = e => { const b = e.target.closest('[data-v]'); if (b) vue(b.dataset.v); };
 document.querySelectorAll('.sel-atc').forEach(s => s.onchange = () => { P.fAtc = s.value; P.max = 50; rendre(); });
 const parAtc = l => P.fAtc ? l.filter(c => (c.atc || '?') === P.fAtc) : l;
@@ -304,7 +311,7 @@ function stats(l) {
 const passe = () => P.per[0] === 'h', annees = () => [...new Set(P.ch.filter(c => c.date_dt < DEBUT).map(c => c.date_dt.slice(0, 4)))].sort().reverse();
 const perimetre = () => passe() ? P.ch.filter(c => c.date_dt < DEBUT && c.date_dt.startsWith(P.per.slice(1))) : P.ch.filter(c => c.actif).filter(PERIODES.find(x => x[0] === P.per)[2]);
 const parCommercial = l => [...new Set(l.map(c => c.atc || ''))].map(a => ({ nom: a || 'À attribuer', cle: a || '?', ...stats(l.filter(c => (c.atc || '') === a)) })).sort((a, b) => b.gagnes - a.gagnes || pct(b.contactes, b.n) - pct(a.contactes, a.n) || b.n - a.n);
-$('#periodes').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { P.per = b.dataset.per; rendreBoard(); } };
+$('#periodes').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { P.per = b.dataset.per; rendreBoard(); entete(); } };
 const XLS = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 $('#xReport').onclick = async () => {
     try {

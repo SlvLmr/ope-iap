@@ -47,17 +47,23 @@ const groupe = (l, f) => { const m = new Map(); l.forEach(c => { const k = f(c);
 const carteB = (titre, corps, droite = '') => `<div class="card"><div class="hd"><h3>${titre}</h3><div class="sp"></div>${droite}</div><div class="bd">${corps}</div></div>`;
 const choixPas = () => `<div class="tabs" id="pas"><button class="tab ${P.pas === 's' ? 'on' : ''}" data-p="s">Semaine</button><button class="tab ${P.pas === 'm' ? 'on' : ''}" data-p="m">Mois</button></div>`;
 
+// Le constat du moment : un message principal, un conseil
+function constat(s, neufs, n, moi, nom) {
+    const [i, t, d, k] = !s.contactes ? ['📞', `Aucun chantier contacté sur ${n}`, moi ? 'Commence par les plus récents : les marchés viennent d’être attribués.' : `${esc(nom)} n’a pas encore enregistré d’action.`, 'late']
+        : neufs ? ['📞', `${neufs} chantier${neufs > 1 ? 's' : ''} encore à appeler`, `${pl(s.contactes, 'déjà contacté', 'déjà contactés')} sur ${n}.`, 'warn'] : ['👏', 'Tous les chantiers ont été contactés', 'Place aux relances et aux devis.', 'ok'];
+    return `<div class="constat ${k}"><i>${i}</i><div><b>${t}</b><span>${d}</span></div>${neufs ? `<button class="btn sm dark" data-va="neuf">Voir la liste</button>` : ''}</div>`;
+}
+
 // ─── Tableau de bord d'un commercial ───
 function boardAtc(l, moi, nom) {
     const s = stats(l), ouverts = l.filter(c => !c.issue), rel = ouverts.filter(c => c.rappel && c.rappel <= auj()), retard = rel.filter(c => c.rappel < auj()).length, muets = devisMuets(l).length, t = tendance(l), neufs = ouverts.filter(c => c.etat === 'neuf');
     const nl = P.msg.filter(m => (moi || m.atc === nom) && Fil.compter([m], P.moi.role)).length, histo = parAtc(P.ch).filter(c => !c.actif).length;
     if (!l.length) return `<div class="card empty">📭 <b>Aucun chantier sur cette période.</b><br>Le fichier Double Trade n’en contient pas pour ${moi ? 'toi' : esc(nom)}.${histo ? `<br><button class="btn sm" data-va="histo" style="margin-top:12px">Voir ${pl(histo, 'chantier')} en historique</button>` : ''}</div>`;
     const deps = [...groupe(l, c => dep(c)).values()].sort((a, b) => b.n - a.n), top = deps.slice(0, 8).map(d => ({ ...d, nom: 'Dép. ' + d.nom }));
-    const phrase = !s.contactes ? `${moi ? 'Tu as' : esc(nom) + ' a'} ${pl(l.length, 'chantier')} et aucun n’a encore été contacté. ${moi ? 'Commence par les plus récents : les marchés viennent d’être attribués.' : ''}` : `${pl(s.contactes, 'chantier contacté', 'chantiers contactés')} sur ${l.length}. ${neufs.length ? `Il en reste ${neufs.length} à appeler.` : 'Tous ont été contactés 👏'}`;
-    return `<p class="phrase">${phrase}</p>
+    return `${constat(s, neufs.length, l.length, moi, nom)}
     <div class="grille g3">${jauge(pct(s.contactes, s.n), 'Contactés', `${s.contactes} sur ${s.n} chantiers`)}${jauge(s.contactes ? pct(l.filter(c => c.act.some(x => ['rencontre', 'presentation'].includes(x.type))).length, s.contactes) : null, 'Rencontrés', s.contactes ? 'parmi les chantiers contactés' : 'après les premiers contacts')}${jauge(s.reussite, 'Réussite', s.reussite == null ? 'aucun chantier gagné ou perdu' : `${s.gagnes} gagné${s.gagnes > 1 ? 's' : ''}, ${s.perdus} perdu${s.perdus > 1 ? 's' : ''}`)}</div>
     <h2 class="sec">${moi ? 'À faire en priorité' : 'Ses priorités'}</h2>
-    <div class="grille g4">${tuile('⏰', rel.length, 'à relancer', retard ? `dont ${retard} en retard` : 'rien en retard', 'rappel', retard)}${tuile('📞', neufs.length, 'jamais contactés', `${neufs.filter(c => c.date_dt >= decale(auj(), -30)).length} reçus depuis 30 jours`, 'neuf')}${tuile('🧾', muets, 'devis sans réponse', 'depuis plus de 15 jours', 'devis', muets)}${tuile('💬', nl, nl > 1 ? 'messages non lus' : 'message non lu', moi ? 'de la direction' : '', 'Messages', nl)}</div>
+    <div class="grille g4">${tuile('⏰', rel.length, 'à relancer', retard ? `dont ${retard} en retard` : 'rien en retard', 'rappel', retard)}${tuile('📞', neufs.length, 'jamais contactés', `${pl(neufs.filter(c => c.date_dt >= decale(auj(), -30)).length, 'reçu')} depuis 30 jours`, 'neuf')}${tuile('🧾', muets, 'devis sans réponse', 'depuis plus de 15 jours', 'devis', muets)}${tuile('💬', nl, nl > 1 ? 'messages non lus' : 'message non lu', moi ? 'de la direction' : '', 'Messages', nl)}</div>
     <h2 class="sec">Où en sont ${moi ? 'tes' : 'ses'} chantiers</h2>
     <div class="card"><div class="bd">${segs(l, true)}${legende(l)}${parcours(l)}</div></div>
     <div class="row2">${carteB('⚡ Rythme des actions', `<div class="gros"><b>${t.n}</b><span>${t.n > 1 ? 'actions' : 'action'} cette semaine<small>${t.txt}</small></span></div>${rythme(l, P.pas === 'm')}`, choixPas())}
@@ -76,7 +82,7 @@ function boardPasse(l, un) {
     if (!l.length) return `<div class="card empty">📭 <b>Aucun chantier en ${nom} pour cette sélection.</b></div>`;
     const regs = f => { const m = new Map(); l.forEach(c => { const k = f(c); if (k) { const x = m.get(k) || { nom: k, n: 0, c: 0 }; x.n++; x.c += hE(c) > 1 ? 1 : 0; m.set(k, x); } }); return [...m.values()]; };
     const lignes = un ? '' : `<h2 class="sec">Commerciaux</h2><div class="card"><div class="bd">${legH()}<div class="equipe passe">${regs(c => c.atc || '?').sort((a, b) => b.n - a.n).map(a => { const x = l.filter(c => (c.atc || '?') === a.nom), nm = a.nom === '?' ? 'À attribuer' : a.nom; return `<button data-qui="${esc(a.nom)}"><i class="av">${esc(nm.slice(0, 2).toUpperCase())}</i><span class="nm"><b>${esc(nm)}</b><small>${pl(a.n, 'chantier')}</small></span><span class="br">${segH(x)}</span><span class="ch3"><b>${pct(a.c, a.n)} %</b><small>contactés</small></span></button>`; }).join('')}</div><p class="vide">Par portefeuille actuel : les chantiers d’un ancien commercial apparaissent chez celui qui les a repris.</p></div></div>`;
-    return `<p class="phrase">${an ? `En ${an}` : `De ${nom}`} : ${pl(l.length, 'chantier')}, dont ${vus} avec un suivi noté dans le fichier. ${n(4) + n(2) + n(5) ? `<b>${n(4) + n(2) + n(5)} méritent peut-être une reprise</b> (à relancer, intéressés ou devis).` : ''}</p>
+    return `<div class="constat warn"><i>🗂</i><div><b>${n(4) + n(2) + n(5) ? `${pl(n(4) + n(2) + n(5), 'chantier')} à reprendre peut-être` : 'Aucun chantier à reprendre repéré'}</b><span>À relancer, intéressés ou devis, d’après le fichier (${an ? an : nom}).</span></div></div>
     <div class="grille g4">${jauge(pct(vus, l.length), 'Contactés', `${vus} sur ${l.length}`)}${tuile('⏰', n(4), 'à relancer', 'd’après le fichier', 'h4')}${tuile('👍', n(2), 'intéressés', 'd’après le fichier', 'h2')}${tuile('🧾', n(5), 'devis ou commande', 'd’après le fichier', 'h5')}</div>
     <h2 class="sec">État noté dans le fichier</h2><div class="card"><div class="bd">${segH(l, true)}${legH(l)}</div></div>${lignes}
     <div class="row2">${carteB('📅 Chantiers par année', zones(annees().map(a => { const x = parAtc(P.ch).filter(c => c.date_dt.startsWith(a)); return { nom: a, n: x.length, c: x.filter(c => hE(c) > 1).length }; })))}${carteB(un ? '📍 Départements' : '🗺️ Régions', zones(regs(un ? c => dep(c) && 'Dép. ' + dep(c) : c => REG_DE[dep(c)]).sort((a, b) => b.n - a.n).slice(0, 13)), '<button class="btn sm" data-va="Carte">Voir la carte</button>')}</div>
@@ -108,13 +114,13 @@ const tableAtc = par => `<thead><tr><th>Commercial</th><th class="r">Reçus</th>
 
 function rendreBoard() {
     const l = parAtc(perimetre()), un = estAtc() || P.fAtc;
-    $('#periodes').innerHTML = PERIODES.map(([k, n]) => `<button class="tab ${P.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('') + `<select class="input ans ${passe() ? 'on' : ''}" aria-label="Années précédentes"><option value="" ${passe() ? '' : 'selected'} disabled>🗂 Années précédentes</option><option value="h" ${P.per === 'h' ? 'selected' : ''}>Tout l’historique</option>${annees().map(a => `<option value="h${a}" ${P.per === 'h' + a ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
+    $('#periodes').innerHTML = PERIODES.map(([k, n]) => `<button class="${P.per === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('') + `<select class="ans ${passe() ? 'on' : ''}" aria-label="Années précédentes"><option value="" ${passe() ? '' : 'selected'} disabled>Années précédentes</option><option value="h" ${P.per === 'h' ? 'selected' : ''}>Tout l’historique</option>${annees().map(a => `<option value="h${a}" ${P.per === 'h' + a ? 'selected' : ''}>${a}</option>`).join('')}</select>`;
     $('#xReport').classList.toggle('hidden', estAtc());
     const ouvert = $('#board details')?.open;
     $('#board').innerHTML = passe() ? boardPasse(l, un) : un ? boardAtc(l, estAtc(), P.fAtc === '?' ? 'À attribuer' : P.fAtc) : boardDirection(l);
     if (ouvert && $('#board details')) $('#board details').open = true;
 }
-$('#periodes').onchange = e => { P.per = e.target.value; rendreBoard(); };
+$('#periodes').onchange = e => { P.per = e.target.value; rendreBoard(); entete(); };
 $('#board').onclick = e => {
     const v = e.target.closest('[data-va]'), q = e.target.closest('[data-qui]'), p = e.target.closest('[data-p]');
     if (p) { P.pas = p.dataset.p; rendreBoard(); }

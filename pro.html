@@ -33,14 +33,15 @@
         <button class="btn sm" id="refresh" title="Actualiser" aria-label="Actualiser">↻</button>
         <button class="btn sm" id="logout">Quitter</button>
     </div></div>
+    <nav class="navp" aria-label="Navigation"><div id="vues"></div></nav>
     <div class="wrap">
-        <div class="hello">
-            <div><h1 id="titre"></h1><p id="sous"></p></div>
-            <div class="tabs" id="vues"></div>
+        <div class="tete">
+            <div><button class="retour hidden" id="retour">← Toute l’équipe</button><h1 id="titre"></h1><p id="sous"></p></div>
+            <label class="qui hidden" id="quiBloc">Commercial<select class="input sel-atc"></select></label>
         </div>
 
         <section id="vBoard" class="hidden">
-            <div class="tools"><div class="tabs" id="periodes"></div><div class="sp"></div><select class="input sel-atc hidden" aria-label="Commercial"></select><button class="btn sm" id="xReport">⬇ Export Excel</button></div>
+            <div class="barre"><span class="lib">Période</span><div class="segc" id="periodes"></div><div class="sp"></div><button class="btn sm" id="xReport">⬇ Export Excel</button></div>
             <div id="board"></div>
         </section>
 
@@ -48,7 +49,6 @@
             <div class="tools">
                 <div class="tabs" id="filtres"></div>
                 <div class="sp"></div>
-                <select class="input sel-atc hidden" id="fAtc" aria-label="Commercial"></select>
                 <input class="input" id="q" placeholder="Société, ville, chantier…" aria-label="Rechercher">
             </div>
             <div class="tools hidden" id="fHisto" style="margin-top:0"></div>
@@ -56,7 +56,7 @@
         </section>
 
         <section id="vCarte" class="hidden">
-            <div class="tools"><div class="legende" id="legende"></div><div class="sp"></div><label class="coch"><input type="checkbox" id="cHisto"> <span>Afficher l’historique (<span id="cHistoN"></span>)</span></label><select class="input sel-atc hidden" id="fAtc2" aria-label="Commercial"></select></div>
+            <div class="tools"><div class="legende" id="legende"></div><div class="sp"></div><label class="coch"><input type="checkbox" id="cHisto"> <span>Afficher l’historique (<span id="cHistoN"></span>)</span></label></div>
             <p class="info hidden" id="carteInfo"></p>
             <div class="card"><div id="carte"></div></div>
             <p class="muted" id="carteNote" style="font-size:13px"></p>
