@@ -39,7 +39,8 @@
 
 /* Fiche */
 .modal .sheet { max-width: 860px; }
-.body { display: grid; gap: 14px; }
+.body { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.body > *, .body > * > * { min-width: 0; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .bloc { border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
 .bloc h4 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
@@ -50,7 +51,8 @@
 .chf > summary { padding: 14px 16px; cursor: pointer; font-weight: 700; font-size: 14px; list-style: none; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
 .chf > summary::-webkit-details-marker { display: none; }
 .chf > summary small { display: block; font-weight: 500; color: var(--text-2); margin-top: 3px; font-size: 13px; }
-.chf .in { padding: 0 16px 16px; display: grid; gap: 14px; }
+.chf .in { padding: 0 16px 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.champ .input { width: 100%; min-width: 0; }
 .hist { display: flex; flex-wrap: wrap; gap: 6px; }
 .hist span { font-size: 12px; font-weight: 600; background: var(--surface-2); border-radius: 99px; padding: 4px 6px 4px 10px; display: inline-flex; gap: 6px; align-items: center; }
 .hist button { border: 0; background: none; cursor: pointer; color: var(--text-2); padding: 2px 5px; }
@@ -101,6 +103,7 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--surface-2); 
     .row2, .grid2 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
+    .chf .stp { flex: 1; width: auto; min-width: 0; } .chf > summary { flex-direction: column; }
     .hello h1 { font-size: 24px; } .steps { gap: 4px; } .stp .n { font-size: 10px; }
     .modal { padding: 0; place-items: end stretch; } .modal .sheet { max-width: none; max-height: 94vh; border-radius: 20px 20px 0 0; } .modal .sheet .body { padding: 14px 16px 24px; } .modal .sheet header { padding: 14px 16px; }
     .tools .input { max-width: none; flex: 1 1 100%; } #carte { height: 62vh; } .funnel .f { grid-template-columns: 110px 1fr 40px; font-size: 13px; }

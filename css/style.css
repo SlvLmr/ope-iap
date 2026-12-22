@@ -140,7 +140,7 @@ textarea.input { height: auto; padding: 10px 14px; resize: vertical; min-height:
 .msg .qui { font-size: 12px; color: var(--text-2); margin-bottom: 3px; }
 .msg .sur { font-size: 12px; color: var(--text-2); font-weight: 600; margin-bottom: 3px; }
 .msg .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ecrire { display: grid; gap: 8px; margin-top: 12px; }
+.ecrire { display: grid; gap: 8px; margin-top: 12px; grid-template-columns: minmax(0, 1fr); }
 .ecrire .bas { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ecrire .bas .input { height: 34px; width: auto; max-width: 100%; font-size: 13px; }
 .ecrire .bas select { flex: 1 1 200px; min-width: 0; }

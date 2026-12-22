@@ -247,6 +247,8 @@ $('#sheet').addEventListener('change', async e => {
 
 // ─── Carte ───
 let map, couche;
+// Cadre sur le cœur du secteur : les 5 % de points les plus excentrés ne forcent pas le dézoom
+const coeur = b => { if (b.length < 20) return b; const q = (i, p) => b.map(x => x[i]).sort((x, y) => x - y)[Math.round((b.length - 1) * p)]; return [[q(0, .05), q(1, .05)], [q(0, .95), q(1, .95)]]; };
 async function rendreCarte() {
     const l = parAtc(P.ch.filter(c => c.actif)), par = new Map();
     l.forEach(c => { const e = par.get(c.societe_id) || { s: c.s, ch: [], etat: 'perdu' }; e.ch.push(c); if (RANG.indexOf(c.etat) > RANG.indexOf(e.etat)) e.etat = c.etat; par.set(c.societe_id, e); });
@@ -272,7 +274,7 @@ async function rendreCarte() {
         else m.bindPopup(`${info}<button class="btn sm primary" data-fiche="${s.id}">Ouvrir la fiche</button> <a class="btn sm" href="${itineraire(adr(s))}" target="_blank" rel="noopener">🧭 Y aller</a>`);
         if (s.lat > 40) bornes.push(pos);
     });
-    const cle = P.fAtc; if ((neuve || map._cle !== cle) && bornes.length) { map.fitBounds(bornes, { padding: [30, 30], maxZoom: 10 }); map._cle = cle; }
+    const cle = P.fAtc; if ((neuve || map._cle !== cle) && bornes.length) { map.fitBounds(coeur(bornes), { padding: [30, 30], maxZoom: 10, animate: false }); map._cle = cle; }
 }
 $('#carte').addEventListener('click', e => { const b = e.target.closest('[data-fiche]'); if (b) fiche(+b.dataset.fiche); });
 $('#legende').onclick = e => { const b = e.target.closest('[data-e]'); if (b) { P.masques.has(b.dataset.e) ? P.masques.delete(b.dataset.e) : P.masques.add(b.dataset.e); rendreCarte(); } };
