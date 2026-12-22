@@ -28,6 +28,18 @@ const API = (() => {
         emailMaj: (nom, role, email) => rpc('boost_email_maj', { p_code: code, p_nom: nom, p_role: role, p_email: email }),
         codeMaj: (nom, role, action) => rpc('boost_code_maj', { p_code: code, p_nom: nom, p_role: role, p_action: action }),
         objectifMaj: (nom, prenom, ca, objectif) => rpc('boost_objectif_maj', { p_code: code, p_nom: nom, p_prenom: prenom, p_ca: ca, p_objectif: objectif }),
+        message: ({ iap, societe, atc, chantier, texte, rappel }) => rpc('boost_message', { p_code: code, p_iap: iap || null, p_societe: societe || null, p_chantier: chantier || null, p_atc: atc || null, p_texte: texte, p_rappel: rappel || null }),
+        messagesLus: ({ iap, societe, atc }) => rpc('boost_messages_lus', { p_code: code, p_iap: iap || null, p_societe: societe || null, p_atc: atc || null }),
+        pro: {
+            donnees: () => rpc('boost_pro_donnees', { p_code: code }),
+            action: (ch, type, date) => rpc('boost_pro_action', { p_code: code, p_chantier: ch, p_type: type, p_date: date || null }),
+            actionSuppr: id => rpc('boost_pro_action_suppr', { p_code: code, p_id: id }),
+            maj: (ch, data) => rpc('boost_pro_maj', { p_code: code, p_chantier: ch, p_data: data }),
+            societe: (id, data) => rpc('boost_pro_societe_maj', { p_code: code, p_societe: id, p_data: data }),
+            attribuer: (fichier, atc) => rpc('boost_pro_attribuer', { p_code: code, p_fichier: fichier, p_atc: atc }),
+            cles: () => rpc('boost_pro_cles', { p_code: code }),
+            importer: rows => rpc('boost_pro_import', { p_code: code, p_rows: rows }),
+        },
         importer: rows => rpc('boost_import', { p_code: code, p_rows: rows }),
     };
 })();

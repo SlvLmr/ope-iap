@@ -76,7 +76,7 @@ function rendreBoard() {
         parRef.map(x => `<tr><td><b>${esc(x.r.nom)}</b> <span class="muted">${esc(x.r.cyl)}</span></td><td class="r num">${x.u}</td><td class="r num">${euro(x.ca, 0)}</td></tr>`).join('') +
         `<tr><td><b>Total</b></td><td class="r num"><b>${t.unites}</b></td><td class="r num"><b>${euro(t.ca, 0)}</b></td></tr></tbody>`;
 
-    const atcs = S.data.atc.map(a => ({ ...a, ...stats(iap.filter(i => i.atc === a.nom)) })).sort((a, b) => b.ca - a.ca || b.commande - a.commande || b.appel / (b.n || 1) - a.appel / (a.n || 1));
+    const atcs = S.data.atc.map(a => ({ ...a, ...stats(iap.filter(i => i.atc === a.nom)) })).filter(a => a.n).sort((a, b) => b.ca - a.ca || b.commande - a.commande || b.appel / (b.n || 1) - a.appel / (a.n || 1));
     $('#atcs').innerHTML = `<thead><tr><th></th><th>ATC</th><th class="r">IAP</th><th>Appelés</th><th class="r">Mails</th><th class="r">Présent.</th><th class="r">Cdes</th><th class="r">CA opé HT</th>
         <th class="r">CA actuel</th><th class="r">Objectif</th><th class="r">Reste à faire</th><th>Atteinte (avec opé)</th><th>Connexion</th></tr></thead><tbody>` +
         atcs.map((a, k) => {
@@ -118,9 +118,13 @@ function rendreDetail() {
         <td>${i.statut ? `<span class="chip ${i.statut.toLowerCase()}">${esc(i.statut)}</span>` : ''}</td><td>${esc(i.ville || '')}</td>
         <td class="num">${s.date_contact ? new Date(s.date_contact + 'T12:00').toLocaleDateString('fr-FR') : '—'}</td>
         <td><div class="dots">${ETAPES.map(e => `<i class="${s[e.k] ? 'on' : ''} ${e.k === 'commande' ? 'c' : ''}" title="${e.nom}${s[e.k] ? ' : ' + heure(s[e.k]) : ''}">✓</i>`).join('')}</div></td>
-        <td class="r num">${s.montant > 0 ? `<b>${euro(s.montant, 0)}</b>` : '—'}</td><td style="max-width:260px;font-size:12px;color:var(--text-2)">${esc(s.commentaire || '')}</td></tr>`; }).join('')
+        <td class="r num">${s.montant > 0 ? `<b>${euro(s.montant, 0)}</b>` : '—'}</td><td style="max-width:280px;font-size:12px;color:var(--text-2)"><button class="btn sm" data-fil="${i.id}">💬 ${i.messages?.length || 'Écrire'}</button>${Fil.compter(i.messages, S.moi.role) ? ` <span class="nb">${Fil.compter(i.messages, S.moi.role)}</span>` : ''} ${esc(i.messages?.at(-1)?.texte || '')}</td></tr>`; }).join('')
         : `<tr><td colspan="8" class="muted" style="text-align:center;padding:30px">Aucun IAP.</td></tr>`) + '</tbody>';
 }
+$('#detail').addEventListener('click', e => {
+    const b = e.target.closest('[data-fil]'); if (!b) return; const i = S.data.iap.find(x => x.id === +b.dataset.fil); i.messages ||= [];
+    Fil.ouvrir({ titre: i.raison, sous: `Résidentiel · ${i.atc}`, msgs: i.messages, cible: { iap: i.id }, moi: S.moi, change: rendreDetail });
+});
 $('#fAtc').onchange = e => { S.fAtc = e.target.value; rendreDetail(); };
 $('#fEtat').onchange = e => { S.fEtat = e.target.value; rendreDetail(); };
 $('#fQ').oninput = e => { S.fQ = e.target.value.trim().toLowerCase(); rendreDetail(); };
@@ -137,13 +141,13 @@ $('#xCmd').onclick = () => {
     const rows = S.data.iap.filter(i => i.suivi?.commande).map(i => ({
         'Date commande': dt(i.suivi.commande), ATC: i.atc, 'N° client': i.numero, IAP: i.raison, Contact: [i.contact_prenom, i.contact_nom].filter(Boolean).join(' '),
         Mail: i.mail, Téléphone: i.portable, Adresse: i.adresse, CP: i.cp, Ville: i.ville,
-        ...Object.fromEntries(REFS.map(r => [`${r.nom} ${r.cyl}`, i.suivi.quantites?.[r.id] || 0])), 'Montant HT': +i.suivi.montant, Commentaire: i.suivi.commentaire || '' }));
+        ...Object.fromEntries(REFS.map(r => [`${r.nom} ${r.cyl}`, i.suivi.quantites?.[r.id] || 0])), 'Montant HT': +i.suivi.montant, Commentaire: i.messages?.at(-1)?.texte || '' }));
     if (!rows.length) { toast('Aucune commande pour le moment.'); return; }
     exporter(rows, `Commandes opé IAP ${new Date().toLocaleDateString('fr-FR').replace(/\//g, '-')}`);
 };
 $('#xAll').onclick = () => exporter(filtrees().map(i => ({ ATC: i.atc, 'N° client': i.numero, IAP: i.raison, Statut: i.statut, Contact: [i.contact_prenom, i.contact_nom].filter(Boolean).join(' '),
     Mail: i.mail, Téléphone: i.portable, CP: i.cp, Ville: i.ville, 'Date contact': i.suivi?.date_contact || '', Appel: dt(i.suivi?.appel), Mail_envoyé: dt(i.suivi?.mail),
-    Présentation: dt(i.suivi?.presentation), Commande: dt(i.suivi?.commande), 'Montant HT': +(i.suivi?.montant || 0), 'À rappeler le': i.suivi?.rappel || '', Commentaire: i.suivi?.commentaire || '' })),
+    Présentation: dt(i.suivi?.presentation), Commande: dt(i.suivi?.commande), 'Montant HT': +(i.suivi?.montant || 0), 'À rappeler le': i.suivi?.rappel || '', Commentaire: i.messages?.at(-1)?.texte || '' })),
     `Suivi opé IAP ${new Date().toLocaleDateString('fr-FR').replace(/\//g, '-')}`);
 
 // ─── Codes (direction) ───
@@ -170,16 +174,14 @@ $('#objectifs').addEventListener('change', async e => {
 const urlSite = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 function mailCode(c) {
     const n = S.data.iap.filter(i => i.atc === c.nom).length;
-    const objet = '🚀 Opération « Coup de boost » IAP : ton accès personnel';
+    const objet = 'Ton accès à l’espace commercial Picard';
     const corps = `Bonjour ${c.prenom || c.nom},
 
-L’opération « Coup de boost » est active du lundi 23 novembre au vendredi 27 novembre 2026 (jusqu’à 18h).
+Ton espace commercial est prêt. Après ton code, tu choisis ton marché :
+• Résidentiel : ${n ? `tes ${n} IAP, ` : ''}les opérations auprès des installateurs agréés,
+• Professionnel : tes sociétés et chantiers, avec le suivi des appels, mails, rencontres, présentations et devis, une carte de tes clients et l’itinéraire pour t’y rendre.
 
-Ton espace personnel est prêt. Tu y retrouves :
-• tes ${n} IAP avec leurs coordonnées,
-• ta to-do phoning : Date / Appel / Mail / Présentation / Commande,
-• le mail type, le bon de commande et le post réseaux sociaux à copier,
-• ton objectif annuel et ce que l’opération y apporte.
+Tu peux laisser des notes sur chaque fiche : la direction les voit et peut te répondre.
 
 👉 Ton lien direct (connexion automatique) :
 ${lienAtc(c.code)}
@@ -188,10 +190,6 @@ ${lienAtc(c.code)}
 (à saisir sur ${urlSite()}atc.html si tu ouvres le site sans le lien)
 
 Ce code est personnel : merci de ne pas le partager. Le site fonctionne aussi sur téléphone.
-
-Pour revoir la présentation de l’opération : ${urlSite()}
-
-À vos carnets de commandes, et bon boost !
 
 La direction commerciale
 Picard Serrures`;

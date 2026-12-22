@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marché professionnel</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/pro.css">
+</head>
+<body>
+<div class="login" id="login">
+    <form class="box" id="loginForm">
+        <img class="logo" src="img/logo-picard.png" alt="Picard Serrures">
+        <h1>Marché<br><span class="grad-text">professionnel</span></h1>
+        <p>Saisissez votre code personnel pour accéder à vos sociétés et chantiers.</p>
+        <input class="input" id="code" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" aria-label="Code personnel">
+        <button class="btn primary" type="submit">Accéder</button>
+        <div class="err" id="loginErr"></div>
+    </form>
+</div>
+
+<div id="app" class="hidden">
+    <div class="topbar"><div class="in">
+        <img class="logo" src="img/logo-picard.png" alt="Picard">
+        <nav class="univers"><a id="lienRes" href="atc.html?u=res">Résidentiel</a><a class="on" href="pro.html">Professionnel</a></nav>
+        <div class="sp"></div>
+        <span class="countdown hide-m" id="qui"></span>
+        <button class="btn sm" id="refresh" title="Actualiser" aria-label="Actualiser">↻</button>
+        <button class="btn sm" id="logout">Quitter</button>
+    </div></div>
+    <div class="wrap">
+        <div class="hello">
+            <div><h1 id="titre"></h1><p id="sous"></p></div>
+            <div class="tabs" id="vues"></div>
+        </div>
+
+        <section id="vBoard" class="hidden">
+            <div class="tools"><div class="tabs" id="periodes"></div><div class="sp"></div><button class="btn sm" id="xReport">⬇ Export du report</button></div>
+            <div class="kpis" id="kpisDir"></div>
+            <div class="row2">
+                <div class="card"><div class="hd"><h3>Où en sont les chantiers</h3></div><div class="bd"><div class="funnel" id="funnel"></div></div></div>
+                <div class="card"><div class="hd"><h3>Actions des commerciaux</h3><div class="sp"></div><div class="tabs" id="pas"><button class="tab on" data-p="s">Semaine</button><button class="tab" data-p="m">Mois</button></div></div><div class="bd tbl"><table id="evol"></table></div></div>
+            </div>
+            <div class="card" style="margin-top:16px"><div class="hd"><h3>Report par commercial</h3><span class="muted" style="font-size:13px">Cliquez sur un nom pour voir ses chantiers</span></div><div class="bd tbl"><table id="atcs"></table></div></div>
+        </section>
+
+        <section id="vListe" class="hidden">
+            <div class="kpis" id="kpis"></div>
+            <div class="tools">
+                <div class="tabs" id="filtres"></div>
+                <div class="sp"></div>
+                <select class="input sel-atc hidden" id="fAtc" aria-label="Commercial"></select>
+                <input class="input" id="q" placeholder="Société, ville, chantier…" aria-label="Rechercher">
+            </div>
+            <div class="list" id="list"></div>
+        </section>
+
+        <section id="vCarte" class="hidden">
+            <div class="tools"><div class="legende" id="legende"></div><div class="sp"></div><select class="input sel-atc hidden" id="fAtc2" aria-label="Commercial"></select></div>
+            <div class="card"><div id="carte"></div></div>
+            <p class="muted" id="carteNote" style="font-size:13px"></p>
+        </section>
+
+        <section id="vMessages" class="hidden"><div class="list" id="threads"></div></section>
+
+        <section id="vImport" class="hidden">
+            <div class="card"><div class="hd"><h3>Mettre à jour les chantiers</h3></div><div class="bd">
+                <p class="muted" style="margin:0 0 12px;font-size:13px">Déposez le fichier « société attributaires » complet. Seules les lignes Double Trade sont lues. Tout ce que les ATC ont saisi est conservé.</p>
+                <label class="drop" id="drop">Déposer le fichier ici ou cliquer pour le choisir<input type="file" id="file" accept=".xlsx,.xls" hidden></label>
+            </div></div>
+            <div class="card" style="margin-top:16px"><div class="hd"><h3>Qui reprend quel nom du fichier</h3></div><div class="bd tbl">
+                <p class="muted" style="margin:0 0 12px;font-size:13px">Quand un commercial est remplacé, changez son nom ici : tous ses chantiers et ses messages suivent, y compris aux prochains imports. Le code d’accès du nouveau se crée côté Résidentiel, onglet « Codes, objectifs &amp; import ».</p>
+                <table id="attributions"></table>
+            </div></div>
+        </section>
+    </div>
+</div>
+
+<div class="tournee hidden" id="tournee"><span id="tourneeTxt"></span><button class="btn sm" id="tourneeVide">Vider</button><a class="btn sm primary" id="tourneeGo" target="_blank" rel="noopener">🧭 Itinéraire</a></div>
+<div class="modal hidden" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script src="config.js"></script>
+<script src="js/offre.js"></script>
+<script src="js/api.js"></script>
+<script src="js/messages.js"></script>
+<script src="js/pro-import.js"></script>
+<script src="js/pro.js"></script>
+</body>
+</html>

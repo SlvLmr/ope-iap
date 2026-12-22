@@ -98,6 +98,14 @@
     .kvid { width: 100%; max-width: 320px; aspect-ratio: 4 / 5; border-radius: 14px; background: #000; display: block; margin: 0 auto; }
     @media (max-width: 900px) { .kitgrid { grid-template-columns: 1fr; } }
 
+    /* Choix du marché */
+    .choix { width: 100%; max-width: 760px; text-align: center; } .choix .logo { margin: 0 auto 24px; }
+    .tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .tuiles a { display: grid; gap: 8px; justify-items: center; padding: 34px 24px; border-radius: 24px; background: rgba(255, 255, 255, .05); border: 1px solid var(--ink-line); text-decoration: none; color: #fff; transition: transform .15s, border-color .15s; }
+    .tuiles a:hover, .tuiles a:focus-visible { transform: translateY(-3px); border-color: var(--accent); }
+    .tuiles span { font-size: 40px; } .tuiles b { font-size: 22px; } .tuiles small { font-size: 14px; color: rgba(255, 255, 255, .65); line-height: 1.45; }
+    @media (max-width: 560px) { .tuiles { grid-template-columns: 1fr; } .tuiles a { padding: 24px 18px; } }
+
     /* Argumentaire */
     .fiches { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
     .fiche { overflow: hidden; }
@@ -136,8 +144,8 @@
 <div class="login" id="login">
     <form class="box" id="loginForm">
         <img class="logo" src="img/logo-picard.png" alt="Picard Serrures">
-        <h1>Coup de boost<br><span class="grad-text">pour les ATC</span></h1>
-        <p>Saisis ton code personnel pour accéder à tes IAP et à ta to-do phoning.</p>
+        <h1>Espace<br><span class="grad-text">commercial</span></h1>
+        <p>Saisis ton code personnel pour accéder à tes clients et à ton suivi.</p>
         <input class="input" id="code" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
         <button class="btn primary" type="submit">Accéder à mon espace</button>
         <div class="err" id="loginErr"></div>
@@ -145,11 +153,22 @@
     </form>
 </div>
 
+<!-- Choix du marché -->
+<div class="login hidden" id="choix"><div class="choix">
+    <img class="logo" src="img/logo-picard.png" alt="Picard Serrures">
+    <h1 id="choixNom"></h1><p>Sur quel marché travailles-tu ?</p>
+    <div class="tuiles">
+        <a href="atc.html?u=res"><span>🏠</span><b>Résidentiel</b><small>Opérations auprès des installateurs agréés : serrures « Coup de boost »</small></a>
+        <a href="pro.html"><span>🏗️</span><b>Professionnel</b><small>Sociétés attributaires et chantiers : appels, rencontres, devis, carte</small></a>
+    </div>
+</div></div>
+
 <!-- Application -->
 <div id="app" class="hidden">
     <div class="topbar"><div class="in">
         <img class="logo" src="img/logo-picard.png" alt="Picard">
-        <div class="titre">Coup de boost <small id="qui"></small></div>
+        <nav class="univers"><a class="on" href="atc.html?u=res">Résidentiel</a><a href="pro.html">Professionnel</a></nav>
+        <span class="hidden" id="qui"></span>
         <div class="sp"></div>
         <div class="countdown" id="cd"></div>
         <a class="btn sm hide-m" href="index.html" target="_blank">Présentation</a>
@@ -219,6 +238,7 @@
 <script src="config.js"></script>
 <script src="js/offre.js"></script>
 <script src="js/api.js"></script>
+<script src="js/messages.js"></script>
 <script src="js/atc.js"></script>
 </body>
 </html>

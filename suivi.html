@@ -81,7 +81,8 @@
 <div id="app" class="hidden">
     <div class="topbar"><div class="in">
         <img class="logo" src="img/logo-picard.png" alt="Picard">
-        <div class="titre">Suivi de l’opération <small id="qui"></small></div>
+        <nav class="univers"><a class="on" href="suivi.html">Résidentiel</a><a href="pro.html">Professionnel</a></nav>
+        <span class="hidden" id="qui"></span>
         <div class="sp"></div>
         <div class="countdown" id="cd"></div>
         <button class="btn sm" id="refresh" title="Actualiser">↻</button>
@@ -150,6 +151,7 @@
 <script src="config.js"></script>
 <script src="js/offre.js"></script>
 <script src="js/api.js"></script>
+<script src="js/messages.js"></script>
 <script src="js/suivi.js"></script>
 </body>
 </html>

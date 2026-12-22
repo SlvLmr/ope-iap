@@ -16,7 +16,11 @@ async function demarrer(code) {
     try {
         A.moi = await API.connexion(code);
         if (A.moi.role !== 'atc') { location.href = 'suivi.html'; return; }
-        $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+        $('#login').classList.add('hidden');
+        if (!new URLSearchParams(location.search).has('u')) { // on choisit d'abord son marché
+            $('#choixNom').textContent = `Bonjour ${A.moi.prenom || A.moi.nom} 👋`; $('#choix').classList.remove('hidden'); return;
+        }
+        $('#app').classList.remove('hidden');
         $('#qui').textContent = '· ' + A.moi.nom;
         $('#bonjour').textContent = `Bonjour ${A.moi.prenom || A.moi.nom} 👋`;
         compteARebours($('#cd'));
@@ -30,7 +34,7 @@ $('#loginForm').onsubmit = e => { e.preventDefault(); demarrer($('#code').value)
 $('#logout').onclick = () => { API.deconnexion(); location.hash = ''; location.reload(); };
 // Lien direct avec le code : atc.html#code=XXXX-XXXX (le code reste dans le navigateur)
 const codeLien = new URLSearchParams(location.hash.slice(1)).get('code');
-if (codeLien) history.replaceState(null, '', location.pathname);
+if (codeLien) history.replaceState(null, '', location.pathname + location.search);
 if (codeLien || API.code) demarrer(codeLien || API.code); else $('#code').focus();
 
 async function charger() {
@@ -126,7 +130,7 @@ function ligne(i) {
     const rappel = s.rappel && !s.commande ? `<span class="${s.rappel <= auj() ? 'rappel' : ''}">⏰ ${new Date(s.rappel + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>` : '';
     return `<div class="card iap ${s.commande ? 'done' : ''}" data-id="${i.id}">
         <div class="who">
-            <div class="r">${esc(i.raison)} ${i.statut ? `<span class="chip ${i.statut.toLowerCase()}">${esc(i.statut)}</span>` : ''}</div>
+            <div class="r">${esc(i.raison)} ${i.statut ? `<span class="chip ${i.statut.toLowerCase()}">${esc(i.statut)}</span>` : ''}${Fil.compter(i.messages, 'atc') ? `<span class="nb" title="Messages non lus">${Fil.compter(i.messages, 'atc')}</span>` : ''}</div>
             <div class="c">
                 <span>${esc([i.contact_prenom, i.contact_nom].filter(Boolean).join(' ')) || '—'} · ${esc(i.ville || '')}</span>
                 ${i.portable ? `<a href="${telHref(i.portable)}">📞 ${esc(i.portable)}</a>` : '<span class="chip warn">sans téléphone</span>'}
@@ -136,7 +140,7 @@ function ligne(i) {
         </div>
         <div class="when"><label>Date contact</label><input type="date" class="input" data-date value="${s.date_contact || ''}"></div>
         <div class="steps">${steps}</div>
-        <div class="mt"><div class="v num">${s.montant > 0 ? euro(s.montant, 0) : '—'}</div><div class="s">${s.montant > 0 ? 'commande HT' : (s.commentaire ? '💬 note' : '')}</div></div>
+        <div class="mt"><div class="v num">${s.montant > 0 ? euro(s.montant, 0) : '—'}</div><div class="s">${s.montant > 0 ? 'commande HT' : (i.messages?.length ? `💬 ${i.messages.length}` : '')}</div></div>
         <button class="more" data-open title="Fiche, mail, bon de commande">›</button>
     </div>`;
 }
@@ -199,6 +203,7 @@ function rendreFiche(i, garderSaisie) {
                 ${i.portable ? `<div>📞 <a href="${telHref(i.portable)}">${esc(i.portable)}</a></div>` : ''}
                 ${i.mail ? `<div>✉️ ${i.mail.split(';').map(m => `<a href="mailto:${esc(m.trim())}">${esc(m.trim())}</a>`).join(', ')}</div>` : '<div class="chip warn">Pas d’adresse mail</div>'}
                 <div class="muted">${esc(i.adresse || '')}<br>${esc(i.cp || '')} ${esc(i.ville || '')}</div>
+                ${i.ville ? `<div><a class="btn sm" href="${itineraire(adresseTexte(i.adresse, [i.cp, i.ville].filter(Boolean).join(' ')))}" target="_blank" rel="noopener">🧭 Itinéraire</a></div>` : ''}
                 <div class="muted">N° client ${esc(i.numero || '—')}</div>
             </div></div>
             <div class="bloc"><h4>Étapes</h4><div class="stepsBig" id="fSteps">${etapesFiche(s)}</div>
@@ -226,7 +231,7 @@ function rendreFiche(i, garderSaisie) {
             <div class="actions" style="margin-top:12px"><button class="btn primary" id="fCmd">✅ Enregistrer la commande</button>
                 ${s.commande ? '<button class="btn" id="fCmdAnn">Annuler la commande</button>' : ''}</div>
         </div>
-        <div class="bloc"><h4>Commentaire</h4><textarea class="input" id="fCom" placeholder="Besoins, objections, prochain pas…">${esc(s.commentaire || '')}</textarea></div>
+        <div class="bloc" id="fFil"><h4>Messages</h4>${Fil.html(i.messages || [], { moi: A.moi })}</div>
     </div>`;
 
     const lireQ = () => Object.fromEntries([...document.querySelectorAll('#sheet [data-q]')].map(x => [x.dataset.q, Math.max(0, parseInt(x.value) || 0)]).filter(([, v]) => v));
@@ -237,7 +242,12 @@ function rendreFiche(i, garderSaisie) {
     $('#fSteps').onclick = e => { const b = e.target.closest('[data-step]'); if (b) maj(i.id, { [b.dataset.step]: !i.suivi?.[b.dataset.step] }); };
     $('#fDate').onchange = e => maj(i.id, { date_contact: e.target.value });
     $('#fRappel').onchange = e => maj(i.id, { rappel: e.target.value });
-    $('#fCom').onchange = e => maj(i.id, { commentaire: e.target.value });
+    const brancherFil = () => Fil.brancher($('#fFil'), { iap: i.id }, (m, r) => {
+        (i.messages ||= []).push(m); if (r) { (i.suivi ||= {}).rappel = r; $('#fRappel').value = r; }
+        $('#fFil').innerHTML = `<h4>Messages</h4>${Fil.html(i.messages, { moi: A.moi })}`; brancherFil(); rendreFiltres(); rendreListe();
+    });
+    brancherFil();
+    Fil.lire(i.messages || [], { iap: i.id }, A.moi).then(ok => ok && rendreListe());
     $('#fCmd').onclick = async () => {
         const qq = lireQ();
         if (!Object.keys(qq).length) { toast('Saisis au moins une quantité.', true); return; }

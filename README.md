@@ -31,6 +31,15 @@ Flèches du clavier, espace ou clic pour avancer, `F` pour le plein écran, glis
 
 Toutes les pages sont utilisables sur téléphone (bon de commande compris : une carte par référence).
 
+## Marché professionnel (`pro.html`)
+Mini CRM des chantiers attribués, source **Double Trade**. Après son code (`atc.html`), l’ATC choisit Résidentiel ou Professionnel ; la direction et l’ADV passent de l’un à l’autre dans la barre du haut.
+- **ATC** : ses chantiers depuis 2025 (le reste en historique, qu’il peut reprendre), actions datées et répétables (appel, mail, rencontre, présentation, devis), relance, issue (gagné avec montant, perdu avec motif, sans suite), coordonnées à compléter, itinéraire Google Maps / Waze, tournée à plusieurs étapes, carte.
+- **Direction** : report par commercial, évolution par semaine ou par mois, export Excel, carte de tous, messages, import et attributions. **ADV** : lecture seule.
+- **Taux de contact** = chantiers avec au moins une action ÷ reçus. **Taux de réussite** = gagnés ÷ (gagnés + perdus).
+- **Messages** (`js/messages.js`) : un fil par société ou par IAP, visible par l’ATC et la direction.
+- **Import** (`js/pro-import.js`) : lit le fichier « société attributaires », ne garde que Double Trade, remet chantier et donneur d’ordre dans l’ordre (colonnes inversées avant 2023). Ne touche jamais aux saisies ; un chantier absent est archivé. L’onglet « Import & attributions » dit à qui va chaque nom du fichier.
+- Base : [`sql/pro.sql`](sql/pro.sql), à exécuter après `schema.sql`. `data/communes.json` (geo.api.gouv.fr) place les sociétés sur leur commune ; fond de carte IGN.
+
 ## Short réseaux sociaux
 `short/` : vidéo de 20 s au format Instagram 4:5 (1080 × 1350, MP4 ; acceptée dans le fil Instagram / Facebook et en Reel) pour les pages des IAP, qui reprend le post réseaux sociaux et les produits de l’offre, sans les prix revendeurs. Elle se termine par l’appel à l’action et l’animation Picard Serrures.
 - `short/index.html` : l’animation (aperçu en boucle dans le navigateur) ;
